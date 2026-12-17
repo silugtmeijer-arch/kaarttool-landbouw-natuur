@@ -9,7 +9,9 @@
 :root{--bg:#fff;--ink:#14161a;--muted:#5b6168;--line:#e2e4e6;--acc:#2f6b3a}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
-body{font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg);display:grid;grid-template-columns:340px 1fr;height:100vh}
+body{font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg);display:grid;grid-template-columns:330px 1fr 340px;height:100vh}
+#rechts{overflow:auto;border-left:1px solid var(--line);padding:16px}
+.lg{border-bottom:1px solid var(--line);padding:10px 0}.lg h3{font-size:14px;margin:0 0 2px}.lg .sub{font-size:12px;color:var(--muted);margin:0 0 6px}.lg p{font-size:13px;margin:0 0 6px}.lg img{max-width:100%}
 aside{overflow:auto;border-right:1px solid var(--line);padding:16px}
 h1{font-size:20px;margin:0 0 4px}
 h2{font-size:14px;margin:18px 0 8px;color:var(--muted);font-weight:600}
@@ -26,16 +28,16 @@ button{font:inherit;padding:8px 12px;border:0;border-radius:6px;background:var(-
 .lay .grp{font-size:11px;color:var(--muted);font-weight:400;margin-left:auto}
 .lay select,.lay input[type=range]{width:100%;margin-top:6px}
 .lay select{font-size:13px;padding:4px}
-.lay .uitleg{font-size:12.5px;color:var(--muted);margin:6px 0 0;line-height:1.4}.lay .uitleg:empty{display:none}
+.lay .uitleg{font-size:12.5px;color:var(--muted);margin:6px 0 0;line-height:1.4}.lay .uitleg{display:none}
 .lay .st{font-size:12px;color:#a33}
 .lay img{max-width:100%;margin-top:6px;display:none}.lay img:not([src]){display:none!important}
-.lay.on img{display:block}
+.lay.on img{display:none}
 #info{font-size:13px}
 #info table{width:100%;border-collapse:collapse;margin-bottom:10px}
 #info th{text-align:left;background:#f3f5f3;padding:4px 6px}
 #info td{padding:3px 6px;border-bottom:1px solid var(--line);vertical-align:top}
 #info td:first-child{color:var(--muted);width:45%}
-@media(max-width:760px){body{grid-template-columns:1fr;grid-template-rows:55vh 1fr}#map{order:-1}aside{border:0}}
+@media(max-width:1000px){body{grid-template-columns:1fr;grid-template-rows:55vh auto auto;height:auto}#map{order:-1;height:55vh}aside,#rechts{border:0}}
 </style>
 </head>
 <body>
@@ -49,25 +51,29 @@ button{font:inherit;padding:8px 12px;border:0;border-radius:6px;background:var(-
   <h2>Eigen kaartlaag toevoegen (WMS)</h2>
   <p class="s">Bijvoorbeeld de beheertypenkaart uit het geoloket van je provincie. Plak de WMS-url.</p>
   <form id="eigen" style="flex-wrap:wrap"><input type="search" id="wmsnaam" placeholder="Naam (optioneel)"><input type="search" id="wmsurl" placeholder="https://.../wms" required><button>Voeg toe</button></form>
-  <h2>Informatie op klikpunt</h2>
-  <div id="info"><p class="s">Klik op de kaart. Alleen lagen die aan staan worden bevraagd.</p></div>
   <p class="s">Bronnen: PDOK (Kadaster, RVO, BZK/BRO, Rijkswaterstaat, provincies). Open data.</p>
 </aside>
 <div id="map"></div>
+<aside id="rechts">
+  <h2 style="margin-top:0">Op dit punt</h2>
+  <div id="info"><p class="s">Klik op een locatie in de kaart. Je ziet dan per actieve laag wat die over deze plek zegt.</p></div>
+  <h2>Legenda en uitleg</h2>
+  <div id="legenda"><p class="s">Zet een kaartlaag aan om de legenda en uitleg te zien.</p></div>
+</aside>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 {
 const P='https://service.pdok.nl/';
 // Kaartlagen. 'pref' = voorkeurslaag als die in de dienst bestaat; anders eerste laag.
 const LAYERS=[
- {id:'brp',name:'Gewaspercelen (BRP)',grp:'Landbouw',url:P+'rvo/gewaspercelen/wms/v1_0',pref:'BrpGewas',op:.6,on:true},
- {id:'bodem',name:'Bodemkaart 1:50.000',grp:'Abiotiek',url:P+'bzk/bro-bodemkaart/wms/v1_0',pref:'soilarea',op:.6},
- {id:'gw',name:'Grondwaterspiegeldiepte (GHG/GLG/Gt)',grp:'Abiotiek',url:P+'bzk/bro-grondwaterspiegeldiepte/wms/v2_0',pref:'bro-grondwaterspiegeldieptemetingen-GT',op:.6},
- {id:'geo',name:'Geomorfologische kaart',grp:'Abiotiek',url:P+'bzk/bro-geomorfologischekaart/wms/v2_0',op:.6},
- {id:'ahn',name:'Hoogte (AHN, maaiveld)',grp:'Abiotiek',url:P+'rws/ahn/wms/v1_0',pref:'dtm_05m',op:.7},
- {id:'fgr',name:'Fysisch-geografische regio\'s',grp:'Landschap',url:P+'rvo/fysisch-geografische-regios/wms/v1_0',op:.5},
- {id:'nnn',name:'Natuurnetwerk Nederland',grp:'Natuur',url:P+'provincies/natuurnetwerk-nederland/wms/v1_0',op:.5},
- {id:'n2k',name:'Natura 2000',grp:'Natuur',url:P+'rvo/natura2000/wms/v1_0',op:.5,on:true},
+ {id:'brp',uitleg:'Gewas dat de boer dit jaar heeft opgegeven bij RVO (peildatum 15 mei). Laat zien hoe het land nu gebruikt wordt.',name:'Gewaspercelen (BRP)',grp:'Landbouw',url:P+'rvo/gewaspercelen/wms/v1_0',pref:'BrpGewas',op:.6,on:true},
+ {id:'bodem',uitleg:'Bodemtype tot ca. 1,2 m diepte (zand, klei, veen, enz.). Klik op een perceel voor de bodemcode en omschrijving. Basis voor vruchtbaarheid, draagkracht en vochthuishouding.',name:'Bodemkaart 1:50.000',grp:'Abiotiek',url:P+'bzk/bro-bodemkaart/wms/v1_0',pref:'soilarea',op:.6},
+ {id:'gw',uitleg:'Hoe diep het grondwater staat. Gt-klassen lopen van I (zeer nat) tot VIII (zeer droog). GHG is de gemiddeld hoogste en GLG de gemiddeld laagste grondwaterstand in cm onder maaiveld. Natte gronden passen vaak beter bij grasland of natuur.',name:'Grondwaterspiegeldiepte (GHG/GLG/Gt)',grp:'Abiotiek',url:P+'bzk/bro-grondwaterspiegeldiepte/wms/v2_0',pref:'bro-grondwaterspiegeldieptemetingen-GT',op:.6},
+ {id:'geo',uitleg:'Landvormen zoals dekzandruggen, beekdalen en vlakten. Verklaart hoogteverschillen en waarom bodem en water verschillen over korte afstand.',name:'Geomorfologische kaart',grp:'Abiotiek',url:P+'bzk/bro-geomorfologischekaart/wms/v2_0',op:.6},
+ {id:'ahn',uitleg:'Hoogte van het maaiveld in meters ten opzichte van NAP. Laagtes zijn natter en vaak kwelrijk, hogere delen droger.',name:'Hoogte (AHN, maaiveld)',grp:'Abiotiek',url:P+'rws/ahn/wms/v1_0',pref:'dtm_05m',op:.7},
+ {id:'fgr',uitleg:'Indeling van Nederland in landschapstypen (zoals zeekleigebied, hogere zandgronden). Bepaalt welke natuur- en landbouwvormen hier van nature passen.',name:'Fysisch-geografische regio\'s',grp:'Landschap',url:P+'rvo/fysisch-geografische-regios/wms/v1_0',op:.5},
+ {id:'nnn',uitleg:'Natuurnetwerk Nederland: bestaande en geplande natuurgebieden die provincies beschermen. Grond hierin of ernaast is relevant voor omvorming, ruil of agrarisch natuurbeheer.',name:'Natuurnetwerk Nederland',grp:'Natuur',url:P+'provincies/natuurnetwerk-nederland/wms/v1_0',op:.5},
+ {id:'n2k',uitleg:'Europees beschermde natuurgebieden. Rond deze gebieden spelen stikstof, waterpeil en vergunningen een grote rol.',name:'Natura 2000',grp:'Natuur',url:P+'rvo/natura2000/wms/v1_0',op:.5,on:true},
  {id:'ndep',name:'Stikstofdepositie (RIVM, grootschalig)',grp:'Natuur',url:'https://data.rivm.nl/geo/ank/wms',op:.6,only:['rivm_r19_gm_n-depositie']},
  {id:'ank',name:'Ecosysteemdiensten (Atlas Natuurlijk Kapitaal)',grp:'Kansen',url:'https://data.rivm.nl/geo/ank/wms',op:.6,only:['altr_a06_ri_bodemcbalans','altr_a14_ri_bodemctotaal','rivm_r60_gm_geschiktehabitatbestuivers','rivm_r4_gm_waterreg','altr_a19_gv_vochtlverm','rivm_r201a_20170608_gm_fysische_geschiktheid_akker_10m','rivm_r201c_20170608_gm_fysische_geschiktheid_gras_10m','rivm_r15_20120601_pc_no3_5m','vw_ank_sovon_20200605_iba','altr_a21_gv_landbeleving','rivm_r6_gm_habitatbiod']},
  {id:'dw',name:'Drinkwaterbescherming (RIVM)',grp:'Water',url:'https://data.rivm.nl/geo/ank/wms',op:.5,only:['rivm_r79_rg_grondwaterbeschermingsgebiedendrinkwater','rivm_r82_rg_waterwingebiedendrinkwater','rivm_r78_rg_boringsvrijezonesdrinkwater']}
@@ -112,6 +118,13 @@ async function caps(url){
   }).filter(Boolean);
 }
 
+function legUrl(d){return d.cur.legend||(d.url+'?service=WMS&version=1.3.0&request=GetLegendGraphic&format=image/png&layer='+encodeURIComponent(d.cur.name))}
+function subName(d){return INFO[d.cur.name]?.[0]||d.cur.title}
+function renderLegend(){
+  const box=document.getElementById('legenda');
+  const act=LAYERS.filter(d=>d.wms&&map.hasLayer(d.wms));
+  box.innerHTML=act.length?act.map(d=>`<div class="lg"><h3>${esc(d.name)}</h3>${d.subs.length>1?`<p class="sub">${esc(subName(d))}</p>`:''}${INFO[d.cur.name]?`<p>${esc(INFO[d.cur.name][1])}</p>`:(d.uitleg?`<p>${esc(d.uitleg)}</p>`:'')}<img alt="" src="${esc(legUrl(d))}" onerror="this.remove()"></div>`).join(''):'<p class="s">Zet een kaartlaag aan om de legenda en uitleg te zien.</p>';
+}
 function addLayer(d){
   const el=document.createElement('div');el.className='lay';
   el.innerHTML=`<label><input type="checkbox" id="c-${d.id}"> ${esc(d.name)} <span class="grp">${esc(d.grp)}</span></label>
@@ -130,8 +143,9 @@ function addLayer(d){
     d.wms=L.tileLayer.wms(d.url,{layers:s.name,format:'image/png',transparent:true,version:'1.3.0',opacity:+rng.value,attribution:'PDOK'});
     leg.src=s.legend||(d.url+'?service=WMS&version=1.3.0&request=GetLegendGraphic&format=image/png&layer='+encodeURIComponent(s.name));
     if(cb.checked) d.wms.addTo(map);
+    renderLegend();
   };
-  cb.onchange=()=>{el.classList.toggle('on',cb.checked);if(!d.wms) return;cb.checked?d.wms.addTo(map):map.removeLayer(d.wms)};
+  cb.onchange=()=>{el.classList.toggle('on',cb.checked);if(!d.wms) return;cb.checked?d.wms.addTo(map):map.removeLayer(d.wms);renderLegend()};
   sel.onchange=make;
   rng.oninput=()=>d.wms&&d.wms.setOpacity(+rng.value);
   caps(d.url).then(list=>{
@@ -171,10 +185,12 @@ map.on('click',async ev=>{
     try{const j=await (await fetch(u)).json();return {d,f:j.features||[]}}catch(e){return {d,f:[],err:1}}
   }));
   info.innerHTML=res.map(({d,f,err})=>{
-    const rows=f.flatMap(ft=>Object.entries(ft.properties||{}).filter(([k,v])=>v!==null&&v!==''&&!/^(gml_id|fid|id)$/i.test(k)).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`));
-    return `<table><tr><th colspan="2">${esc(d.name)}</th></tr>${rows.join('')||`<tr><td colspan="2">${err?'Kon niet opvragen':'Geen gegevens op dit punt'}</td></tr>`}</table>`;
+    const rows=f.flatMap(ft=>Object.entries(ft.properties||{}).filter(([k,v])=>v!==null&&v!==''&&!/^(gml_id|fid|id)$/i.test(k)).map(([k,v])=>`<tr><td>${esc(/^(GRAY_INDEX|value|Band1|pixel)$/i.test(k)?'Waarde':k)}</td><td>${esc(typeof v==='number'?Math.round(v*100)/100:v)}</td></tr>`));
+    const kop=d.name+(d.subs.length>1?': '+subName(d):'');
+    const ux=INFO[d.cur.name]?`<tr><td colspan="2" style="color:var(--muted)">${esc(INFO[d.cur.name][1])}</td></tr>`:'';
+    return `<table><tr><th colspan="2">${esc(kop)}</th></tr>${rows.join('')||`<tr><td colspan="2">${err?'Kon niet opvragen':'Geen gegevens op dit punt'}</td></tr>`}${ux}</table>`;
   }).join('')+`<p class="s">Punt: ${ev.latlng.lat.toFixed(5)}, ${ev.latlng.lng.toFixed(5)}</p>`;
-  L.popup().setLatLng(ev.latlng).setContent('Zie informatie links').openOn(map);
+  L.popup().setLatLng(ev.latlng).setContent('Zie rechts wat de lagen hier zeggen').openOn(map);
 });
 
 // Zoeken via PDOK Locatieserver
