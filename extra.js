@@ -150,7 +150,7 @@ async function maakVerslag(ll){
   const v=maakView(ll),mp=meetpunten(v,ll),m=maat(ll);
   const plaats=await plaatsnaam(ll);
   const datum=new Date().toLocaleDateString('nl-NL',{day:'numeric',month:'long',year:'numeric'});
-  const B=[];let kaartNr=0;
+  const B=[];let kaartNr=0;const mislukt=[];
   const P=(t,o={})=>new Paragraph({children:[new TextRun({text:t,...o})],spacing:{after:120}});
   const PB=(label,t)=>new Paragraph({children:[new TextRun({text:label+' ',bold:true}),new TextRun(t)],spacing:{after:120}});
   const Hd=(t,l=1)=>new Paragraph({text:t,heading:[HeadingLevel.HEADING_1,HeadingLevel.HEADING_2,HeadingLevel.HEADING_3][l-1],spacing:{before:240,after:120}});
@@ -158,7 +158,7 @@ async function maakVerslag(ll){
   const img=(data,w,h)=>new Paragraph({children:[new ImageRun({data,transformation:{width:w,height:h}})]});
   const cap=t=>new Paragraph({children:[new TextRun({text:t,italics:true,size:18})],spacing:{after:160}});
   const tabel=(rows,kop)=>new Table({width:{size:100,type:WidthType.PERCENTAGE},rows:[...(kop?[new TableRow({tableHeader:true,children:kop.map(k=>new TableCell({children:[new Paragraph({children:[new TextRun({text:k,bold:true})]})],shading:{fill:'E8EFE9'}}))})]:[]),...rows.map(r=>new TableRow({children:r.map(c=>new TableCell({children:[new Paragraph(String(c))]}))}))]});
-  const kaartBlok=async(laag,bijschrift)=>{try{const d=await kaart(v,ll,laag);B.push(img(d,600,Math.round(600*H/W)),cap(`Kaart ${++kaartNr}. ${bijschrift}`));return true}catch(e){B.push(P(`(Kaart niet beschikbaar: ${bijschrift})`,{italics:true}));return false}};
+  const kaartBlok=async(laag,bijschrift)=>{try{const d=await kaart(v,ll,laag);B.push(img(d,600,Math.round(600*H/W)),cap(`Kaart ${++kaartNr}. ${bijschrift}`));return true}catch(e){mislukt.push(bijschrift.split(/[.,(]/)[0]);B.push(P(`(Kaart niet beschikbaar: ${bijschrift})`,{italics:true}));return false}};
 
   // 1. lagen bemonsteren
   const kern=LAYERS.filter(d=>d.cur&&!['ank','bodem2','dw','ndep'].includes(d.id)&&(d.grp!=='Eigen'||(d.wms&&map.hasLayer(d.wms))));
@@ -262,6 +262,7 @@ async function maakVerslag(ll){
   const blob=await Packer.toBlob(doc);
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`Gebiedsanalyse_${naam.replace(/[^\w-]+/g,'_')}.docx`;document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),60000);
-  setSt(`Klaar: ${a.download} is gedownload (${kaartNr} kaarten).`);
+  setSt(`Klaar: ${a.download} is gedownload (${kaartNr} kaarten${mislukt.length?'; niet gelukt: '+mislukt.join(', '):''}).`);
+  const pv=document.getElementById('vprev');pv.hidden=false;pv.innerHTML='<summary>Samenvatting uit het verslag</summary><ul>'+sam.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>';
 }
 })();
