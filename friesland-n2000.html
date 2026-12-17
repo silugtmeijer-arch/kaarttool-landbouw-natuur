@@ -241,6 +241,7 @@ function visible(){
   }).sort((a,b)=>(b.hN+b.hZ)-(a.hN+a.hZ));
 }
 function kvCell(e){
+  if(e.kv==null&&e.postcode&&KV) kvLink(e);
   if(!e.kv) return '<span style="color:#5b6168">'+(e.postcode?'niet gevonden':'-')+'</span>';
   const k=e.kv,hot=k.type==='3x80';
   return `<span class="tag" style="background:${hot?'#b3261e':'#78808a'}">${esc(k.type)}</span> ${Math.round(k.perc)}% van ${k.n}<br><span style="color:#5b6168">gem. ${k.sjv.toLocaleString('nl-NL')} kWh${k.sjv>=SJV_HOOG?' (hoog)':''}</span>`;
