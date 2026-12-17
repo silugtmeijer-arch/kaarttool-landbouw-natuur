@@ -1,0 +1,189 @@
+// Simulatie beheer: per perceel een beheertype kiezen en toetsen aan de richting van het natuurbeheerplan,
+// ANLb, eco-regeling, NNN en Natura 2000. Indicatief: geen besluit, geen subsidieaanvraag.
+{
+const KT=window.KT,map=KT.map,esc=KT.esc;
+const ui=document.getElementById('simulatie');
+const PLAN='nnl-plan';
+
+// Eco-activiteiten: punten per ha (klimaat, bodem en lucht, water, landschap, biodiversiteit) en waarde per ha (regio 1 / regio 2).
+// Bron: RVO, Punten en waarde eco-activiteiten 2025 (zelfde systeem in 2026; actualiseren met de 2026-tabel).
+const ECO={
+  bufferAkker:{naam:'Kruidenrijke bufferstrook langs bouwland',p:[2,4,4,30,20],w:[1026,1026]},
+  bufferGras:{naam:'Kruidenrijke bufferstrook langs grasland',p:[0,0,3,30,20],w:[642,642]},
+  braak:{naam:'Groene braak',p:[2,4,0,10,40],w:[2868,3961]},
+  kruidengras:{naam:'Grasland met kruiden',p:[2,4,1,3,1],w:[181,181]},
+  langjarig:{naam:'Langjarig grasland',p:[4,4,3,1,1],w:[91,91]},
+  groenbedekking:{naam:'Groenbedekking',p:[2,3,3,1,1],w:[51,51]},
+  rustgewas:{naam:'Rustgewas',p:[4,4,4,2,2],w:[105,60]},
+  eiwit:{naam:'Stikstofbindend gewas',p:[3,2,0,1,1],w:[415,585]},
+  weide1500:{naam:'Weidegang min. 1.500 uur',p:[2,3,0,2,1],w:[45,45]},
+  weide2500:{naam:'Weidegang min. 2.500 uur',p:[3,4,0,2,2],w:[45,45]},
+};
+const DOELEN=['Klimaat','Bodem en lucht','Water','Landschap','Biodiversiteit'];
+
+// Beheertypen. lg = ANLb-leefgebied (akker, grasland, dooradering), eco = eco-activiteit, nat = omvorming naar natuur.
+const BEHEER=[
+  {id:'',naam:'Huidig gebruik (geen maatregel)'},
+  {id:'akkerrand',groep:'Meest gebruikt',naam:'Akkerrand (kruidenrijk)',lg:'akker',eco:'bufferAkker',deel:true,
+   noot:'Langs waterlopen geldt al een verplichte bufferstrook (GLMC 4). Op dat deel geen ANLb-vergoeding en geen extra eco-punten voor de verplichte breedte.'},
+  {id:'braak',groep:'Meest gebruikt',naam:'Groene braak / vogelakker',lg:'akker',eco:'braak',
+   noot:'Niet dubbel betalen: als ANLb hetzelfde vergoedt, krijg je via de eco-regeling alleen punten.'},
+  {id:'kruidengras',groep:'Meest gebruikt',naam:'Kruidenrijk grasland',lg:'grasland',eco:'kruidengras',
+   noot:'Telt mee voor blijvend grasland: na 5 jaar gras geldt de omzetregel. Bespreek dit met RVO of het collectief.'},
+  {id:'extensief',groep:'Meest gebruikt',naam:'Extensief beweid grasland',lg:'grasland',eco:'langjarig',
+   noot:'Lagere veebezetting en later maaien passen bij weidevogels. Eco-regeling via langjarig grasland en weidegang.'},
+  {id:'landschap',groep:'Meest gebruikt',naam:'Landschapselement (houtwal, poel, haag)',lg:'dooradering',deel:true,
+   noot:'Geen eco-activiteit in de tabel; vergoeding via ANLb dooradering of een provinciaal of gemeentelijk landschapsfonds.'},
+  {id:'plasdras',groep:'Meest gebruikt',naam:'Plas-dras',lg:'grasland',deel:true,
+   noot:'Vooral voor weidevogels in open grasland, in voorjaar. Waterpeil afstemmen met het waterschap.'},
+  {id:'natuur',groep:'Meest gebruikt',naam:'Omzetting naar natuur',nat:true,
+   noot:'Functiewijziging naar natuur: grond wordt minder waard en kan niet meer terug naar landbouw. Provincie heeft hiervoor eigen regelingen (SKNL) binnen het NNN.'},
+  {id:'groenbedekking',groep:'Bouwland, eco-regeling',naam:'Groenbedekking na de oogst',eco:'groenbedekking'},
+  {id:'rustgewas',groep:'Bouwland, eco-regeling',naam:'Rustgewas (granen, gras)',eco:'rustgewas'},
+  {id:'eiwit',groep:'Bouwland, eco-regeling',naam:'Stikstofbindend gewas (bijv. veldbonen, luzerne)',eco:'eiwit'},
+  {id:'bufferGras',groep:'Grasland, eco-regeling',naam:'Kruidenrijke bufferstrook langs grasland',lg:'grasland',eco:'bufferGras',deel:true},
+  {id:'weide1500',groep:'Grasland, eco-regeling',naam:'Weidegang min. 1.500 uur',eco:'weide1500'},
+  {id:'weide2500',groep:'Grasland, eco-regeling',naam:'Weidegang min. 2.500 uur',eco:'weide2500'},
+];
+const B=id=>BEHEER.find(b=>b.id===id)||BEHEER[0];
+const LG={akker:'open akkerland',grasland:'open grasland',dooradering:'dooradering'};
+// Doelsoorten natuurbeheerplan Flevoland 2026 (primair; secundair tussen haakjes)
+const SOORT={akker:'veldleeuwerik, gele kwikstaart, graspieper (grauwe en blauwe kiekendief, velduil)',grasland:'veldleeuwerik, gele kwikstaart, graspieper (kievit)',dooradering:'zomertortel, kneu, graspieper, kleine karekiet, blauwborst (otter)'};
+
+let plan={jaar:'2026',regio:0,p:{}};
+try{const s=JSON.parse(localStorage.getItem(PLAN)||'null');if(s&&s.p) plan=Object.assign(plan,s)}catch(e){}
+const bewaar=()=>{try{localStorage.setItem(PLAN,JSON.stringify(plan))}catch(e){}};
+const fmt=(x,n=0)=>(+x||0).toLocaleString('nl-NL',{minimumFractionDigits:n,maximumFractionDigits:n});
+const eur=x=>'\u20ac '+fmt(Math.round(x));
+
+// Ligging opvragen: GetFeatureInfo op een punt binnen het perceel
+const inRing=(x,y,r)=>{let o=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const[xi,yi]=r[i],[xj,yj]=r[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)o=!o}return o};
+const polys=g=>g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];
+const binnen=(g,x,y)=>polys(g).some(p=>inRing(x,y,p[0])&&!p.slice(1).some(h=>inRing(x,y,h)));
+function punt(g){
+  const r=polys(g)[0]?.[0]||[];let a=0,cx=0,cy=0;
+  for(let i=0;i<r.length-1;i++){const f=r[i][0]*r[i+1][1]-r[i+1][0]*r[i][1];a+=f;cx+=(r[i][0]+r[i+1][0])*f;cy+=(r[i][1]+r[i+1][1])*f}
+  if(a){cx/=3*a;cy/=3*a;if(binnen(g,cx,cy)) return L.latLng(cy,cx)}
+  const xs=r.map(c=>c[0]),ys=r.map(c=>c[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  for(let i=1;i<10;i++)for(let j=1;j<10;j++){const x=x0+(x1-x0)*i/10,y=y0+(y1-y0)*j/10;if(binnen(g,x,y)) return L.latLng(y,x)}
+  return L.latLng((y0+y1)/2,(x0+x1)/2);
+}
+async function gfi(url,laag,ll){
+  if(!laag) return null;
+  const p=map.options.crs.project(ll),m=60;
+  const u=url+'?'+new URLSearchParams({service:'WMS',version:'1.3.0',request:'GetFeatureInfo',layers:laag,query_layers:laag,styles:'',crs:'EPSG:3857',
+    bbox:[p.x-m,p.y-m,p.x+m,p.y+m].join(','),width:101,height:101,i:50,j:50,info_format:'application/json',feature_count:1});
+  try{const j=await (await fetch(u)).json();return (j.features||[]).length>0}catch(e){return null}
+}
+const laagVan=(id,re)=>{const d=KT.LAYERS.find(x=>x.id===id);if(!d||!d.subs?.length) return null;const s=re?d.subs.find(s=>re.test(s.name)):d.subs[0];return s?{url:d.url,naam:s.name}:null};
+const cache={};
+async function ligging(p){
+  if(cache[p.id]) return cache[p.id];
+  const ll=punt(p.geometry);
+  const q=(l)=>l?gfi(l.url,l.naam,ll):Promise.resolve(null);
+  const flv=re=>laagVan('flv',re);
+  const nnnL=laagVan('nnn'),n2kL=laagVan('n2k');
+  const rond=[[300,0],[-300,0],[0,300],[0,-300]].map(([dx,dy])=>{const c=map.options.crs.project(ll);return map.options.crs.unproject(L.point(c.x+dx,c.y+dy))});
+  const [akker,gras,door,ambitie,nnn,n2k,...nnnRond]=await Promise.all([
+    q(flv(/zoekgebied_akkerland/i)),q(flv(/zoekgebied_grasland/i)),q(flv(/zoekgebied_dooradering/i)),q(flv(/^gn_imna_natuur_ambitie$/i)),
+    q(nnnL),q(n2kL),...rond.map(r=>nnnL?gfi(nnnL.url,nnnL.naam,r):Promise.resolve(null))]);
+  // Flevoland-lagen geven alleen buiten de provincie geen antwoord; zonder lagen is de ANLb-ligging onbekend
+  const flvBekend=[akker,gras,door].some(v=>v!==null)&&ll.lat>52.25&&ll.lat<52.75&&ll.lng>5.1&&ll.lng<6.0;
+  return cache[p.id]={zg:flvBekend?{akker,grasland:gras,dooradering:door}:null,ambitie:flvBekend?ambitie:null,nnn,n2k,nnnNabij:nnnRond.some(Boolean)};
+}
+
+// Toets per perceel. Kleur: g (past), o (kan, met voorwaarden), r (niet via deze route), n (onbekend).
+function toets(b,lig){
+  const t=[];
+  if(!b.id) return t;
+  if(b.lg){
+    if(!lig.zg) t.push(['n','ANLb-leefgebied','Voor deze plek is het ANLb-zoekgebied niet in de tool bekend. Kijk in het natuurbeheerplan van de provincie of vraag het collectief.']);
+    else if(lig.zg[b.lg]) t.push(['g','ANLb-leefgebied',`Ligt in het zoekgebied ${LG[b.lg]}. Agrarisch natuurbeheer (ANLb) via het collectief is hier mogelijk.`]);
+    else t.push([b.eco?'o':'r','ANLb-leefgebied',`Ligt buiten het zoekgebied ${LG[b.lg]}. Geen ANLb-vergoeding${b.eco?', wel de eco-regeling':'; zoek een ander fonds (provincie, gemeente, waterschap, terreinbeheerder)'}.`]);
+  }
+  if(b.eco) t.push(['g','Eco-regeling (GLB)',`Telt als eco-activiteit "${ECO[b.eco].naam}".`]);
+  if(b.nat){
+    if(lig.nnn) t.push(['g','Natuurnetwerk (NNN)','Ligt in het NNN: omvorming naar natuur past bij de provinciale richting. Vraag naar de provinciale regeling voor functieverandering.']);
+    else if(lig.ambitie) t.push(['g','Ambitiekaart','Op de ambitiekaart van het natuurbeheerplan staat hier een natuurambitie.']);
+    else t.push(['o','Natuurnetwerk (NNN)',`Buiten het NNN${lig.nnnNabij?', wel binnen ca. 300 m ervan':''}: weinig kans op provinciale omvormingssubsidie. Een terreinbeheerder of gebiedsproces kan wel interesse hebben.`]);
+  } else if(lig.nnn) t.push(['o','Natuurnetwerk (NNN)','Ligt in het NNN: hier geldt "nee, tenzij" en natuurbeheer (SNL) ligt meer voor de hand dan ANLb.']);
+  if(lig.n2k) t.push(['o','Natura 2000','Ligt in een Natura 2000-gebied: wijzigingen in gebruik kunnen een vergunning vragen.']);
+  if(b.noot) t.push(['i','Let op',b.noot]);
+  return t;
+}
+const kleur=t=>{const k=t.filter(x=>x[0]!=='i').map(x=>x[0]);return k.includes('r')?'r':k.includes('o')?'o':k.includes('n')?'n':k.length?'g':''};
+const KLEUR={g:['#2f8a3a','Past'],o:['#d08a00','Kan, met voorwaarden'],r:['#b3261e','Niet via deze route'],n:['#888','Onbekend'],i:['#5b6168','Let op']};
+const stip=k=>k?`<span title="${KLEUR[k][1]}" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${KLEUR[k][0]};margin-right:6px;flex:none"></span>`:'';
+
+ui.innerHTML=`<p class="s">Kies per perceel een beheertype. De tool toetst het aan het natuurbeheerplan, ANLb, de eco-regeling, het Natuurnetwerk en Natura 2000, en rekent het subsidiegat uit. Indicatief: check altijd bij RVO, provincie of collectief.</p>
+<div class="rij"><label class="s" style="margin:0">Rekenjaar <select id="sjaar"><option value="2026">2026</option><option value="2027">GLB 2027 (nieuw)</option></select></label>
+<label class="s" style="margin:0">Eco-regio <select id="sregio"><option value="0">Regio 1</option><option value="1">Regio 2</option></select></label></div>
+<div id="slijst" style="margin-top:8px"></div><div id="stotaal"></div>`;
+const $=id=>document.getElementById(id);
+$('sjaar').value=plan.jaar;$('sregio').value=plan.regio;
+$('sjaar').onchange=e=>{plan.jaar=e.target.value;bewaar();teken()};
+$('sregio').onchange=e=>{plan.regio=+e.target.value;bewaar();teken()};
+
+const opties=sel=>{let g='',h='';BEHEER.forEach(b=>{if(b.groep&&b.groep!==g){h+=(g?'</optgroup>':'')+`<optgroup label="${esc(b.groep)}">`;g=b.groep}h+=`<option value="${b.id}"${b.id===sel?' selected':''}>${esc(b.naam)}</option>`});return h+'</optgroup>'};
+const veld=(i,k,lbl,val)=>`<label style="display:flex;justify-content:space-between;gap:6px;align-items:center;margin:3px 0">${lbl}<input type="number" data-i="${i}" data-k="${k}" value="${val??''}" step="10" style="width:90px;font-size:13px;padding:2px 4px"></label>`;
+
+let open=new Set();
+async function teken(){
+  const per=KT.bedrijf.data.percelen;
+  if(!per.length){$('slijst').innerHTML='<p class="s">Zet eerst percelen in "Mijn bedrijf".</p>';$('stotaal').innerHTML='';return}
+  const ligs=await Promise.all(per.map(p=>plan.p[p.id]?.b?ligging(p):Promise.resolve(null)));
+  const r=plan.regio,tot={ha:0,mha:0,pt:[0,0,0,0,0],waarde:0,gat:0,gatBekend:false,winst:[]};
+  const html=per.map((p,i)=>{
+    const s=plan.p[p.id]||{},b=B(s.b||''),lig=ligs[i];
+    tot.ha+=p.ha;
+    const ha=Math.min(p.ha,s.ha>0?+s.ha:p.ha);
+    const t=b.id&&lig?toets(b,lig):[],k=kleur(t);
+    let eco='';
+    if(b.eco){const e=ECO[b.eco];e.p.forEach((v,j)=>tot.pt[j]+=v*ha);tot.waarde+=e.w[r]*ha;
+      eco=`<p style="margin:6px 0 2px"><b>Eco-punten</b> (${fmt(ha,2)} ha): ${e.p.map((v,j)=>`${DOELEN[j]} ${fmt(v*ha,1)}`).join(' · ')}</p>`+
+        (plan.jaar==='2026'?`<p class="s" style="margin:0">Waarde voor het eco-niveau: ${eur(e.w[r]*ha)} (${eur(e.w[r])}/ha, tabel 2025). Dit bepaalt brons, zilver of goud; het is niet het uitbetaalde bedrag.</p>`:'')}
+    if(b.id) tot.mha+=ha;
+    let gat='';
+    if(b.id){
+      const d=(+s.nu||0)-(+s.nieuw||0)-(+s.anlb||0)-(+s.ecoP||0),bekend=s.nu!==undefined&&s.nu!==''&&s.nieuw!==undefined&&s.nieuw!=='';
+      if(bekend){tot.gat+=d*ha;tot.gatBekend=true}
+      gat=`<details data-id="${esc(p.id)}" class="sgat" style="margin-top:6px"${open.has(p.id)?' open':''}><summary style="cursor:pointer"><b>Subsidiegat</b>${bekend?`: ${d>0?eur(d*ha)+' tekort':'geen tekort'} per jaar`:' (vul saldi in)'}</summary>
+        ${veld(i,'nu','Saldo huidig gebruik (\u20ac/ha)',s.nu)}${veld(i,'nieuw','Saldo met nieuw beheer (\u20ac/ha)',s.nieuw)}${veld(i,'anlb','ANLb-vergoeding (\u20ac/ha, collectief)',s.anlb)}${veld(i,'ecoP','Eco-premie toegerekend (\u20ac/ha)',s.ecoP)}
+        <p class="s" style="margin:4px 0 0">Tekort = (saldo nu \u2212 saldo nieuw \u2212 ANLb \u2212 eco-premie) \u00d7 ${fmt(ha,2)} ha. Standaardsaldi per gewas: KWIN-AGV (WUR). ANLb-bedragen: vraag het collectief.</p></details>`;
+      if(lig){
+        const w=[];
+        if(b.lg&&lig.zg?.[b.lg]) w.push(`leefgebied ${LG[b.lg]} (${SOORT[b.lg]})`);
+        if((b.nat||b.lg)&&(lig.nnn||lig.nnnNabij)) w.push(lig.nnn?'ligt in het Natuurnetwerk':'buffer en verbinding met het Natuurnetwerk (binnen ca. 300 m)');
+        if(lig.n2k&&b.id) w.push('ligt in Natura 2000');
+        if(w.length) tot.winst.push(`${esc(p.naam||p.gewas||'Perceel '+(i+1))}: ${esc(w.join('; '))}`);
+      }
+    }
+    const kop=`${stip(k)}<b style="flex:1">${esc(p.naam||p.gewas||'Perceel '+(i+1))}</b><span class="s" style="margin:0">${fmt(p.ha,2)} ha</span>`;
+    return `<div class="lay" style="font-size:13px"><div style="display:flex;align-items:center;gap:4px">${kop}</div>
+      <select data-i="${i}" class="sbeh" style="width:100%;margin-top:4px;font-size:13px">${opties(b.id)}</select>
+      ${b.id?`<label style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:4px">Oppervlakte maatregel (ha)<input type="number" data-i="${i}" data-k="ha" value="${(+ha).toFixed(2)}" min="0" max="${p.ha}" step="0.01" style="width:90px;font-size:13px;padding:2px 4px"></label>`:''}
+      ${b.id&&!lig?'<p class="s" style="margin:4px 0 0">Ligging opvragen...</p>':''}
+      ${t.length?`<ul style="list-style:none;padding:0;margin:6px 0 0">${t.map(([c,n,x])=>`<li style="display:flex;gap:2px;margin-bottom:4px">${stip(c)}<span><b>${esc(n)}.</b> ${esc(x)}</span></li>`).join('')}</ul>`:''}
+      ${eco}${gat}</div>`;
+  }).join('');
+  $('slijst').innerHTML=html;
+  $('slijst').querySelectorAll('.sbeh').forEach(el=>el.onchange=()=>{const p=per[+el.dataset.i];plan.p[p.id]={...(plan.p[p.id]||{}),b:el.value};bewaar();teken()});
+  $('slijst').querySelectorAll('input[data-k]').forEach(el=>el.onchange=()=>{const p=per[+el.dataset.i];plan.p[p.id]={...(plan.p[p.id]||{}),[el.dataset.k]:el.value};bewaar();teken()});
+  $('slijst').querySelectorAll('details.sgat').forEach(el=>el.ontoggle=()=>{el.open?open.add(el.dataset.id):open.delete(el.dataset.id)});
+  // Totaal bedrijf
+  const perHa=tot.pt.map(v=>tot.ha?v/tot.ha:0),som=perHa.reduce((a,b)=>a+b,0);
+  const jaar=plan.jaar==='2027'
+    ?`<p style="margin:4px 0">GLB 2027: minimaal 5 punten per ha over het hele bedrijf, plus een minimum per doel dat per regio verschilt. Dit plan: <b>${fmt(som,1)} punten/ha</b> ${som>=5?stip('g')+'haalt de 5':stip('o')+'nog onder de 5'}. Premie maximaal \u20ac 200/ha, dus maximaal ${eur(200*tot.ha)} voor ${fmt(tot.ha,2)} ha (wordt verlaagd als het budget overvraagd is).</p>`
+    :`<p style="margin:4px 0">2026: de gemiddelde waarde van je eco-activiteiten bepaalt het niveau (brons, zilver, goud). Dit plan: ${eur(tot.waarde)} totaal, <b>${eur(tot.ha?tot.waarde/tot.ha:0)}/ha</b> gemiddeld. Leg dit naast de drempels van RVO; andere eco-activiteiten van het bedrijf tellen mee.</p>`;
+  $('stotaal').innerHTML=`<div class="lg" style="border-top:1px solid var(--line)"><h3>Totaal bedrijf</h3>
+    <p style="margin:4px 0">${fmt(tot.mha,2)} van ${fmt(tot.ha,2)} ha in beheer (${fmt(tot.ha?100*tot.mha/tot.ha:0,1)}%).</p>
+    <p style="margin:4px 0"><b>Eco-punten per ha bedrijf:</b> ${perHa.map((v,j)=>`${DOELEN[j]} ${fmt(v,2)}`).join(' · ')}</p>${jaar}
+    <p style="margin:4px 0"><b>Subsidiegat:</b> ${tot.gatBekend?(tot.gat>0?eur(tot.gat)+' per jaar te dekken uit andere bronnen (provincie, terreinbeheerder, gebiedsfonds, ketenpremie)':'geen tekort op de ingevulde percelen'):'vul bij een perceel de saldi in'}.</p>
+    <p style="margin:8px 0 2px"><b>Wat wint de terreinbeheerder?</b></p>${tot.winst.length?`<ul style="margin:0;padding-left:18px">${tot.winst.map(w=>`<li>${w}</li>`).join('')}</ul>`:'<p class="s" style="margin:0">Nog geen maatregelen die aansluiten op leefgebied, Natuurnetwerk of Natura 2000.</p>'}
+    <p class="s" style="margin:8px 0 0">Bronnen: Natuurbeheerplan Flevoland 2026 (leefgebieden, doelsoorten), RVO eco-regeling (punten en waarde 2025), RVO eco-regeling 2027, PDOK (NNN, Natura 2000). ANLb-zoekgebied nu alleen voor Flevoland.</p></div>`;
+}
+document.addEventListener('nnl-bedrijf',()=>{clearTimeout(teken.t);teken.t=setTimeout(teken,300)});
+// Wacht tot de kaartlagen hun sublagen kennen (nodig voor de ligging)
+let n=0;const start=()=>{const ok=['nnn','n2k','flv'].every(id=>KT.LAYERS.find(d=>d.id===id)?.subs?.length);if(ok||n++>40) teken(); else setTimeout(start,250)};start();
+KT.simulatie={plan:()=>plan,ECO,BEHEER};
+}
