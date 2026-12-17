@@ -16,9 +16,9 @@ const THEMA=[
   duid:'Bepaalt waar welke landbouw en natuur komt: zones rond natuur, grondruil, opkoop en geld voor omschakeling. Belangrijk voor het keukentafelgesprek tussen boer en beheerder.'},
  {id:'glb',naam:'GLB, ANLb en subsidies',re:/\bglb\b|gemeenschappelijk landbouwbeleid|ecoregeling|eco-regeling|anlb|agrarisch natuur|landschapsbeheer|subsidie|vergoeding|betaling|steunregeling/i,
   duid:'Raakt de vergoedingen voor agrarisch natuurbeheer, ecoregeling en andere steun. Vaak direct van invloed op het saldo bij omschakelen.'},
- {id:'natuur',naam:'Natuur en biodiversiteit',re:/natuur|biodiversiteit|weidevogel|natuurnetwerk|nnn|natuurherstel|vogelrichtlijn|habitatrichtlijn|faunabeheer|wolf|ganzen|bos/i,
+ {id:'natuur',naam:'Natuur en biodiversiteit',re:/natuur|biodiversiteit|weidevogel|natuurnetwerk|nnn|natuurherstel|vogelrichtlijn|habitatrichtlijn|faunabeheer|\bwolf|ganzen|\bbos(sen)?\b|bossenstrategie/i,
   duid:'Raakt natuurdoelen, beheer en ruimte voor natuur. Kansen voor natuurinclusieve landbouw en samenwerking met terreinbeheerders.'},
- {id:'water',naam:'Water en bodem',re:/water|krw|kaderrichtlijn|bodem|grondwater|drinkwater|peil|veenweide|droogte|klimaatadaptatie/i,
+ {id:'water',naam:'Water en bodem',re:/waterkwaliteit|waterbeheer|oppervlaktewater|\bkrw\b|kaderrichtlijn water|bodem|grondwater|drinkwater|waterpeil|veenweide|droogte|klimaatadaptatie|waterschap/i,
   duid:'Raakt waterpeil, bufferstroken, uitspoeling en bodembeheer. Relevant voor teeltkeuze en voor natte natuur.'},
  {id:'gewas',naam:'Gewasbescherming',re:/gewasbescherming|bestrijdingsmiddel|glyfosaat|pesticide/i,
   duid:'Raakt welke middelen mogen en waar (bijv. rond water en natuur).'},
@@ -27,7 +27,9 @@ const THEMA=[
  {id:'landbouw',naam:'Landbouw algemeen',re:/landbouw|boer|agrar|veehouderij|melkvee|akkerbouw|voedsel|visserij|tuinbouw/i,
   duid:'Algemeen landbouwbeleid; bekijk het stuk voor de gevolgen voor jouw bedrijf.'}
 ];
-const thema=t=>THEMA.filter(x=>x.re.test(t||''));
+// Ministerienamen weghalen, anders matcht 'Natuur' / 'Landbouw' in elke titel
+const schoon=t=>String(t||'').replace(/(Minister(ie)?|Staatssecretaris) van [^,]+(, [^,]+)*? en Natuur/gi,'').replace(/Landbouw, Visserij, Voedselzekerheid en Natuur/gi,'').replace(/Landbouw, Natuur en Voedselkwaliteit/gi,'');
+const thema=t=>THEMA.filter(x=>x.re.test(schoon(t)));
 
 // Wat betekent het soort stuk?
 function soortDuid(s){
@@ -46,7 +48,8 @@ function soortDuid(s){
 
 const fmt=d=>d?new Date(d).toLocaleDateString('nl-NL',{day:'numeric',month:'short',year:'numeric',timeZone:'Europe/Amsterdam'}):'';
 const iso=d=>d.toISOString().slice(0,10);
-const ZOEK=['stikstof','mest','Natura 2000','natuur','landbouw','landelijk gebied','NPLG','GLB','gewasbescherming','agrari','veehouderij','derogatie','biodiversiteit','waterkwaliteit','boeren','Taskforce'];
+// Let op: de Kamer-API weigert (400) te lange filters; houd deze lijst kort (max ca. 12)
+const ZOEK=['stikstof','mest','Natura 2000','natuur','landbouw','landelijk gebied','GLB','gewasbescherming','agrari','veehouderij','boeren','waterkwaliteit'];
 const orf=f=>'('+ZOEK.map(k=>`contains(${f},'${k}')`).join(' or ')+')';
 
 async function cached(key,fn){
@@ -54,14 +57,14 @@ async function cached(key,fn){
   const v=await fn(); try{sessionStorage.setItem(key,JSON.stringify({t:Date.now(),v}))}catch(e){} return v;
 }
 async function tkAgenda(){
-  const u=TK+'Activiteit?$top=60&$orderby=Datum&$select=Nummer,Onderwerp,Datum,Soort,Voortouwnaam,Voortouwafkorting,Status&$filter='+encodeURIComponent(`Datum ge ${iso(new Date())} and Verwijderd eq false and Status ne 'Geannuleerd' and Soort ne 'Procedurevergadering' and ${orf('Onderwerp')}`);
+  const u=TK+'Activiteit?$top=60&$orderby=Datum&$select=Nummer,Onderwerp,Datum,Soort,Voortouwnaam,Voortouwafkorting,Status&$filter='+encodeURIComponent(`Datum ge ${iso(new Date())} and ${orf('Onderwerp')}`);
   const r=await fetch(u); if(!r.ok) throw new Error('Tweede Kamer '+r.status);
-  return (await r.json()).value.map(a=>({datum:a.Datum,titel:a.Onderwerp,soort:a.Soort,wie:a.Voortouwafkorting==='TK'?'Plenaire zaal':(a.Voortouwnaam||''),nr:a.Nummer,
+  return (await r.json()).value.filter(a=>a.Status!=='Geannuleerd'&&a.Soort!=='Procedurevergadering').map(a=>({datum:a.Datum,titel:a.Onderwerp,soort:a.Soort,wie:a.Voortouwafkorting==='TK'?'Plenaire zaal':(a.Voortouwnaam||''),nr:a.Nummer,
     url:'https://www.tweedekamer.nl/zoeken?qry='+encodeURIComponent(a.Nummer)+'&fld_tk_categorie=vergaderingen'}));
 }
 async function tkStukken(dagen){
   const van=iso(new Date(Date.now()-dagen*864e5));
-  const u=TK+'Zaak?$top=150&$orderby=GestartOp desc&$select=Nummer,Onderwerp,Titel,Soort,GestartOp,Afgedaan&$expand=Document($select=DocumentNummer,Soort;$top=1)&$filter='+encodeURIComponent(`GestartOp ge ${van} and Verwijderd eq false and (${orf('Onderwerp')} or ${orf('Titel')})`);
+  const u=TK+'Zaak?$top=150&$orderby=GestartOp desc&$select=Nummer,Onderwerp,Titel,Soort,GestartOp,Afgedaan&$expand=Document($select=DocumentNummer,Soort;$top=1)&$filter='+encodeURIComponent(`GestartOp ge ${van} and ${orf('Onderwerp')}`);
   const r=await fetch(u); if(!r.ok) throw new Error('Tweede Kamer '+r.status);
   return (await r.json()).value.map(z=>{const d=(z.Document||[])[0]||{};
     return {datum:z.GestartOp,titel:z.Onderwerp||z.Titel,context:z.Titel&&z.Titel!==z.Onderwerp?z.Titel:'',soort:z.Soort,nr:z.Nummer,
