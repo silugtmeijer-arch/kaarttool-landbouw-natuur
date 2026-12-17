@@ -10,6 +10,7 @@
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
 body{font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg);display:grid;grid-template-columns:330px 1fr 340px;height:100vh}
+details.kd{border:1px solid var(--line);border-radius:8px;margin-bottom:6px;padding:6px 10px;font-size:13px}details.kd summary{cursor:pointer;display:flex;justify-content:space-between;gap:8px}details.kd summary span{color:var(--muted);text-align:right}details.kd p{margin:6px 0}button.toon{padding:5px 10px;font-size:13px}
 #rechts{overflow:auto;border-left:1px solid var(--line);padding:16px}
 .lg{border-bottom:1px solid var(--line);padding:10px 0}.lg h3{font-size:14px;margin:0 0 2px}.lg .sub{font-size:12px;color:var(--muted);margin:0 0 6px}.lg p{font-size:13px;margin:0 0 6px}.lg img{max-width:100%}
 aside{overflow:auto;border-right:1px solid var(--line);padding:16px}
@@ -57,6 +58,8 @@ button{font:inherit;padding:8px 12px;border:0;border-radius:6px;background:var(-
 <aside id="rechts">
   <h2 style="margin-top:0">Op dit punt</h2>
   <div id="info"><p class="s">Klik op een locatie in de kaart. Je ziet dan per actieve laag wat die over deze plek zegt.</p></div>
+  <h2>Kansen ecosysteemdiensten op dit punt</h2>
+  <div id="kansen"><p class="s">Klik op een perceel voor een overzicht van alle ecosysteemdiensten op die plek, met wat je ermee kunt.</p></div>
   <h2>Legenda en uitleg</h2>
   <div id="legenda"><p class="s">Zet een kaartlaag aan om de legenda en uitleg te zien.</p></div>
 </aside>
@@ -103,6 +106,9 @@ const INFO={
  'rivm_r82_rg_waterwingebiedendrinkwater':['Waterwingebied','Het gebied direct rond de putten van een drinkwaterwinning. Hier gelden de strengste regels.'],
  'rivm_r78_rg_boringsvrijezonesdrinkwater':['Boringsvrije zone','Hier mag je niet dieper boren dan een vastgestelde diepte, om de beschermende kleilaag boven het drinkwater heel te houden. Relevant bij bodemwarmte, putten en drainage.']
 };
+// Eenvoudige duiding van de waarde waar de schaal bekend is
+const DUID={'altr_a06_ri_bodemcbalans':v=>v<-0.2?'Verliest koolstof':v>0.2?'Legt koolstof vast':'Ongeveer in balans','rivm_r15_20120601_pc_no3_5m':v=>v>50?'Boven de norm van 50 mg/l':v>25?'Verhoogd, onder de norm':'Laag'};
+const KANS={"altr_a06_ri_bodemcbalans": "Blijvend grasland of tijdelijk grasland in het bouwplan, vanggewassen en groenbemesters, ruige stalmest of compost, minder diep ploegen. Op veen: hogere waterpeilen. Kansen: koolstofcertificaten (bijv. via Valuta voor Veen of Nationale Koolstofmarkt), ANLb en eco-regeling.", "altr_a14_ri_bodemctotaal": "Hoe hoger, hoe meer een koolstofaanpak oplevert. Combineer vanggewassen, compost en niet-kerende grondbewerking. Laat een nulmeting organische stof doen om later vastlegging aan te tonen voor certificaten.", "rivm_r60_gm_geschiktehabitatbestuivers": "Bloemrijke akkerranden, kruidenrijke slootkanten, houtwallen en later maaien. Vaak te financieren via ANLb (leefgebied droge dooradering) of de eco-regeling. Directe baat bij bestuivingsafhankelijke teelten.", "rivm_r4_gm_waterreg": "Organische stof verhogen, verdichting voorkomen (lichtere machines, banden op lage druk, niet op natte grond rijden) en vaste bodembedekking. Verbetert berijdbaarheid en vermindert uitspoeling.", "altr_a19_gv_vochtlverm": "Laag vochtleverend vermogen: kies droogtetolerante gewassen of rassen, verhoog organische stof, overweeg water vasthouden (stuwen, peilgestuurde drainage). Bij structureel tekort kan extensiever gebruik of natuur rendabeler zijn.", "rivm_r201a_20170608_gm_fysische_geschiktheid_akker_10m": "Zeer geschikt: houd in productie en investeer in bodemkwaliteit. Matig of ongeschikt, zeker naast NNN of Natura 2000: kandidaat voor extensivering, natuurinclusieve teelt, ruil of omvorming naar natuur.", "rivm_r201c_20170608_gm_fysische_geschiktheid_gras_10m": "Matig of ongeschikt grasland (te nat, weinig draagkracht): kansen voor kruidenrijk grasland, later maaien voor weidevogels of vernatting met vergoeding. Goed geschikt: intensief gebruik blijft mogelijk.", "rivm_r15_20120601_pc_no3_5m": "Boven 50 mg/l (de norm): minder stikstof bemesten, vanggewas na de oogst, geen mest in najaar, bufferstroken langs sloten. Extra belangrijk in grondwaterbeschermingsgebieden.", "vw_ank_sovon_20200605_iba": "In of naast dit gebied leveren vogelmaatregelen het meest op: plas-dras, later maaien, nestbescherming, akkervogelranden. Vaak via het agrarisch collectief (ANLb) te financieren.", "altr_a21_gv_landbeleving": "Hoog: kansen voor verbreding zoals boerderijwinkel, recreatie, wandelpaden over het erf, zorg of educatie. Landschapselementen herstellen versterkt dit verder.", "rivm_r6_gm_habitatbiod": "Laag: minder grondbewerking, meer organische stof, ruimere vruchtwisseling en minder chemie. Een levende bodem verbetert structuur, waterhuishouding en ziektewering."};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const box=document.getElementById('layers');
 
@@ -190,8 +196,30 @@ map.on('click',async ev=>{
     const ux=INFO[d.cur.name]?`<tr><td colspan="2" style="color:var(--muted)">${esc(INFO[d.cur.name][1])}</td></tr>`:'';
     return `<table><tr><th colspan="2">${esc(kop)}</th></tr>${rows.join('')||`<tr><td colspan="2">${err?'Kon niet opvragen':'Geen gegevens op dit punt'}</td></tr>`}${ux}</table>`;
   }).join('')+`<p class="s">Punt: ${ev.latlng.lat.toFixed(5)}, ${ev.latlng.lng.toFixed(5)}</p>`;
+  kansen(ev.latlng,sz,sw,ne,pt);
   L.popup().setLatLng(ev.latlng).setContent('Zie rechts wat de lagen hier zeggen').openOn(map);
 });
+
+// Kansenanalyse: alle ecosysteemdiensten op het klikpunt
+async function kansen(ll,sz,sw,ne,pt){
+  const box=document.getElementById('kansen'),d=LAYERS.find(x=>x.id==='ank');
+  if(!d||!d.subs.length){box.innerHTML='';return}
+  box.innerHTML='<p class="s">Ecosysteemdiensten opvragen...</p>';
+  const res=await Promise.all(d.subs.map(async(sub,i)=>{
+    const u=d.url+'?'+new URLSearchParams({service:'WMS',version:'1.3.0',request:'GetFeatureInfo',layers:sub.name,query_layers:sub.name,styles:'',crs:'EPSG:3857',
+      bbox:[sw.x,sw.y,ne.x,ne.y].join(','),width:sz.x,height:sz.y,i:pt.x,j:pt.y,info_format:'application/json',feature_count:1});
+    let v=null;try{const p=(await (await fetch(u)).json()).features?.[0]?.properties||{};const k=Object.keys(p).find(k=>/^(GRAY_INDEX|value|waarde|Band1|pixel)$/i.test(k));v=k?p[k]:Object.values(p).find(x=>typeof x==='number')??(Object.values(p)[0]??null)}catch(e){}
+    return {sub,i,v};
+  }));
+  box.innerHTML='<p class="s">Klik een dienst open voor uitleg en mogelijke maatregelen. "Toon op kaart" zet de laag aan.</p>'+res.map(({sub,i,v})=>{
+    const naam=INFO[sub.name]?.[0]||sub.title,num=typeof v==='number',val=v===null||v===''?'geen data':num?String(Math.round(v*100)/100).replace('.',','):String(v);
+    const duid=num&&DUID[sub.name]?' · '+DUID[sub.name](v):'';
+    return `<details class="kd"><summary><b>${esc(naam)}</b><span>${esc(val+duid)}</span></summary>
+      <p>${esc(INFO[sub.name]?.[1]||'')}</p>${KANS[sub.name]?`<p><b>Wat kun je doen?</b> ${esc(KANS[sub.name])}</p>`:''}
+      <button type="button" data-i="${i}" class="toon">Toon op kaart</button></details>`}).join('')+
+    '<p class="s">Bron: <a href="https://www.atlasnatuurlijkkapitaal.nl" target="_blank" rel="noopener">Atlas Natuurlijk Kapitaal</a> (RIVM). Modelkaarten op landelijke schaal: gebruik ze als startpunt voor het gesprek, niet als perceelmeting.</p>';
+  box.querySelectorAll('.toon').forEach(b=>b.onclick=()=>{const sel=document.getElementById('s-ank'),cb=document.getElementById('c-ank');sel.value=b.dataset.i;sel.dispatchEvent(new Event('change'));if(!cb.checked){cb.checked=true;cb.dispatchEvent(new Event('change'))}});
+}
 
 // Zoeken via PDOK Locatieserver
 document.getElementById('zoek').onsubmit=async e=>{
