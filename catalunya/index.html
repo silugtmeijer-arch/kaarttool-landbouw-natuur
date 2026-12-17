@@ -58,6 +58,15 @@ button.snel{background:#fff;color:var(--acc);border:1px solid var(--acc);padding
   <div class="rij" style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 0"><button type="button" class="snel" data-v="42.306,2.72,13">Albanyà</button><button type="button" class="snel" data-v="42.33,2.83,12">Muga-vallei</button><button type="button" class="snel" data-v="41.75,1.6,8">Heel Catalonië</button></div>
   <h2>Kaartlagen</h2>
   <div id="layers"></div>
+  <h2>Verslag maken (Word)</h2>
+  <div id="vsl">
+    <p class="s">Wijs een gebied aan en krijg een Word-verslag met per kaartlaag een kaart, legenda en wat de laag op meetpunten in het gebied zegt, plus historische luchtfoto's (1945 tot nu), kansen en een gespreksagenda.</p>
+    <input type="search" id="vnaam" placeholder="Naam van het gebied" style="width:100%;font-size:14px;padding:6px;border:1px solid var(--line);border-radius:6px">
+    <div class="rij"><button type="button" id="vteken">Teken gebied</button><button type="button" class="licht" id="vklaar" hidden>Klaar</button><button type="button" class="licht" id="vbeeld">Neem kaartbeeld</button><button type="button" class="licht" id="vwis">Wis</button></div>
+    <div class="rij"><button type="button" id="vmaak">Maak verslag (Word)</button></div>
+    <p class="s" id="vstat" aria-live="polite" style="margin-top:6px"></p>
+    <details id="vprev" class="kd" hidden></details>
+  </div>
   <h2>Eigen kaartlaag toevoegen (WMS)</h2>
   <p class="s">Bijvoorbeeld een dienst uit de <a href="https://ide.cat/geonetwork/srv/cat/catalog.search#/search?facet.q=category%2Fservice" target="_blank" rel="noopener">IDEC-catalogus</a>. Plak de WMS-url.</p>
   <form id="eigen" style="flex-wrap:wrap"><input type="search" id="wmsnaam" placeholder="Naam (optioneel)"><input type="search" id="wmsurl" placeholder="https://.../wms" required><button>Voeg toe</button></form>
@@ -72,6 +81,7 @@ button.snel{background:#fff;color:var(--acc);border:1px solid var(--acc);padding
     <li><b>Zet kaartlagen aan.</b> Vink links een laag aan en kies eventueel een onderdeel of jaar. De schuif maakt een laag doorzichtiger. Percelen (SIGPAC, kadaster) verschijnen pas als je ver inzoomt.</li>
     <li><b>Lees de legenda.</b> Rechts staat per actieve laag wat de kleuren betekenen en waarom de laag ertoe doet.</li>
     <li><b>Klik op de kaart.</b> Rechts zie je wat elke actieve laag over die plek zegt, plus kansen die daaruit volgen (begrazing, koolstof, natuurbeheer).</li>
+    <li><b>Maak een verslag.</b> Teken onder "Verslag maken" een gebied (klik de hoekpunten, dan "Klaar") en klik op "Maak verslag (Word)". Je krijgt een Word-bestand met kaarten, legenda's, historische luchtfoto's, kansen en een gespreksagenda. Dit duurt ongeveer een minuut.</li>
     <li><b>Kijk terug in de tijd.</b> De laag "Luchtfoto's door de tijd" toont Catalonië van 1945 tot nu. Zo zie je hoe akkers en weiden dichtgroeiden met struweel en bos.</li>
   </ol>
   <p class="s">Let op: dit is een prototype. De kaarten komen uit open bronnen en zijn deels modelkaarten of kaarten op 1:25.000 tot 1:500.000. Gebruik ze als startpunt, niet als meting op perceelniveau.</p>
@@ -86,6 +96,7 @@ button.snel{background:#fff;color:var(--acc);border:1px solid var(--acc);padding
   <div id="legenda"><p class="s">Zet een kaartlaag aan om de legenda en uitleg te zien.</p></div>
 </aside>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="app.js?v=1"></script>
+<script src="app.js?v=2"></script>
+<script src="verslag.js?v=1"></script>
 </body>
 </html>
