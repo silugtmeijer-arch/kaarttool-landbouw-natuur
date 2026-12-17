@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><title>probe</title><pre id="o">bezig...</pre><script>
+const U=['https://service.pdok.nl/provincies/provinciaal-landschapsbeleid/wms/v1_0','https://service.pdok.nl/provincies/wet-ammoniak-veehouderij-gebieden/wms/v1_0','https://service.pdok.nl/provincies/stiltegebieden/wms/v1_0','https://service.pdok.nl/provincies/beschermd-leefgebied/wms/v1_0','https://service.pdok.nl/provincies/leefgebied-weidevogels/wms/v1_0','https://service.pdok.nl/kadaster/plu/wms/v1_0','https://service.pdok.nl/kadaster/gepland-landgebruik/wms/v1_0','https://service.pdok.nl/kadaster/ruimtelijke-plannen/wms/v1_0','https://service.pdok.nl/kadaster/ruimtelijkeplannen/wms/v1_0','https://service.pdok.nl/provincies/natuurbeheerplannen/wms/v1_0','https://service.pdok.nl/provincies/agrarisch-natuurbeheer/wms/v1_0','https://geo2.flevoland.nl/geoserver/Extern/wms'];
+const o=document.getElementById('o');o.textContent='';
+const F=/natuur|nnn|beheer|anlb|visie|landbouw|gebied|omgev|nplg|stikstof|water|landschap|kavel|agrar|weidevog|ambitie|programma|zone/i;
+(async()=>{for(const u of U){try{const r=await fetch(u+'?service=WMS&request=GetCapabilities');if(!r.ok){o.textContent+=`\n## ${u} -> HTTP ${r.status}\n`;continue}
+const x=new DOMParser().parseFromString(await r.text(),'text/xml');const L=[...x.getElementsByTagName('Layer')].map(l=>{const k=[...l.children];const n=k.find(c=>c.localName==='Name'),t=k.find(c=>c.localName==='Title');return n?n.textContent+' | '+(t?t.textContent:''):null}).filter(Boolean);
+const sel=u.includes('flevoland')?L.filter(s=>F.test(s)):L;o.textContent+=`\n## ${u} OK (${L.length} lagen)\n`+sel.slice(0,150).join('\n')+'\n'}catch(e){o.textContent+=`\n## ${u} -> FOUT ${e.message}\n`}}o.textContent+='\nKLAAR'})();
+</script>
