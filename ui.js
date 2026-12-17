@@ -120,6 +120,7 @@ $('sluitpaneel').onclick=()=>{rechts.classList.remove('paneel');map.closePopup()
   const PT=[['Flevoland',52.53,5.62],['Kampen OV',52.57,5.95],['Harderwijk GLD',52.33,5.66],['Leusden UT',52.12,5.42],['Schagen NH',52.79,4.85],['Gouda ZH',51.99,4.66],['Zeeland',51.50,3.80],['Fryslan',53.10,5.80],['Groningen',53.30,6.70],['Drenthe',52.85,6.60]];
   for(const [n,la,lo] of PT){const dd=0.0015;const g={type:'Polygon',coordinates:[[[lo-dd,la-dd],[lo+dd,la-dd],[lo+dd,la+dd],[lo-dd,la+dd],[lo-dd,la-dd]]]};
     try{const l=await tijd(KT.simulatie.ligging({id:'probe'+n,geometry:g}),30000);log(`LIG ${n}: prov=${l.prov} zg=${JSON.stringify(l.zg)} amb=${l.ambitie} nnn=${l.nnn} bronnen=${JSON.stringify(l.bronnen)}`)}catch(e){log('LIG '+n+': FOUT '+e.message)}}
+  ['ut','zl','nh','fry'].forEach(id=>{const d=KT.LAYERS.find(x=>x.id===id);log('SUBS '+id+': '+d.subs.map(x=>x.name+'='+x.title).join(' || '))});
   log('DIAGNOSE klaar');
 },3000);
 }
