@@ -37,7 +37,7 @@ const bevat=(g,x,y)=>g.type==='Polygon'?inPoly(x,y,g.coordinates):g.type==='Mult
 const laag=L.featureGroup().addTo(map);
 const stijl={color:'#d9480f',weight:3,fillColor:'#d9480f',fillOpacity:.12};
 function teken(){
-  laag.clearLayers();
+  laag.eachLayer(l=>l.unbindTooltip());laag.clearLayers();
   data.percelen.forEach(p=>{
     const l=L.geoJSON(p.geometry,{style:stijl,bubblingMouseEvents:true});
     l.bindTooltip(esc(p.naam||p.gewas||'Perceel'),{sticky:true});
