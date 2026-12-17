@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Natuurondernemer NL (NNL)</title>
+<meta name="description" content="Kaarttool voor boeren, adviseurs en studenten: zie wat de provincie met natuur wil rond je percelen, wat bodem en water zeggen, en maak een verslag voor een natuurinclusieve bedrijfsvoering.">
+<meta property="og:title" content="Natuurondernemer NL">
+<meta property="og:description" content="Wat kan jouw bedrijf bijdragen aan de natuurambitie van het gebied, en wat levert het op? Kaarten, simulatie en verslag per perceel.">
+<meta property="og:type" content="website">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{--bg:#fff;--ink:#14161a;--muted:#5b6168;--line:#e2e4e6;--acc:#2f6b3a}
@@ -39,26 +43,52 @@ button{font:inherit;padding:8px 12px;border:0;border-radius:6px;background:var(-
 #info td{padding:3px 6px;border-bottom:1px solid var(--line);vertical-align:top}
 #info td:first-child{color:var(--muted);width:45%}
 @media(max-width:1000px){body{grid-template-columns:1fr;grid-template-rows:55vh auto auto;height:auto}#map{order:-1;height:55vh}aside,#rechts{border:0}}
-#hulpknop{background:#fff;color:var(--acc);border:1px solid var(--acc);padding:4px 10px;font-size:13px;margin:0 0 12px}
+#hulpknop{background:#fff;color:var(--acc);border:1px solid var(--acc);padding:4px 10px;font-size:13px;margin:0}
 dialog#hulp{max-width:560px;border:0;border-radius:10px;padding:20px 24px;box-shadow:0 10px 40px rgba(0,0,0,.25);font-size:14px}
 dialog#hulp h2{color:var(--ink);font-size:17px;margin:0 0 8px}dialog#hulp ol{padding-left:20px;margin:8px 0}dialog#hulp li{margin-bottom:6px}dialog::backdrop{background:rgba(0,0,0,.35)}
 #vsl .rij,#scr .rij,#bedrijf .rij,#simulatie .rij{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}#vsl button,#scr button,#bedrijf button{padding:5px 10px;font-size:13px}#vsl button.licht,#scr button.licht,#bedrijf button.licht{background:#fff;color:var(--acc);border:1px solid var(--acc)}
 .hoek{background:#fff;border:2px solid var(--acc);border-radius:50%}
+.lay label input{flex:none}
+.lay .grp{display:none}
+.lay:not(.on)>:not(label):not(.st){display:none!important}
+.lay{padding:6px 10px;margin-bottom:6px}
+details.groep{margin-bottom:8px}
+details.groep>summary{cursor:pointer;font-weight:600;font-size:14px;padding:6px 2px;color:var(--ink);list-style-position:inside}
+details.groep>summary .tel{font-weight:400;color:var(--muted);font-size:12px;margin-left:4px}
+details.groep>.gl{padding-top:4px}
+details.sectie{border-top:1px solid var(--line);margin-top:12px}
+details.sectie>summary{cursor:pointer;font-size:15px;font-weight:700;padding:10px 0 6px;color:var(--ink)}
+.intro{font-size:13.5px;margin:0 0 8px}
+.stappen{margin:0 0 10px;padding-left:20px;font-size:13px;color:var(--muted)}.stappen li{margin-bottom:2px}
+.knoppen{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.knoppen button{background:#fff;color:var(--acc);border:1px solid var(--acc);padding:4px 10px;font-size:13px}
+#provkaart .pk-rij{display:flex;gap:6px;margin-top:6px}#provkaart .pk-rij select{flex:1}
+#sluitpaneel{display:none}
+@media(max-width:1000px){
+ #rechts.paneel{position:fixed;left:0;right:0;bottom:0;max-height:62vh;overflow:auto;z-index:1500;background:#fff;border-radius:14px 14px 0 0;box-shadow:0 -6px 30px rgba(0,0,0,.25);padding:12px 16px 20px}
+ #rechts.paneel #sluitpaneel{display:block;position:sticky;top:0;margin:0 0 6px auto;background:#fff;color:var(--acc);border:1px solid var(--acc);padding:4px 12px;font-size:13px}
+}
+dialog#hulp details{margin-top:8px}dialog#hulp summary{cursor:pointer;color:var(--acc);font-weight:600}
+dialog#hulp dl{margin:6px 0;font-size:13.5px}dialog#hulp dt{font-weight:600;margin-top:6px}dialog#hulp dd{margin:0 0 0 0;color:var(--muted)}
 </style>
 </head>
 <body>
 <aside>
   <h1>Natuurondernemer NL <span style="font-weight:400;color:#666">(NNL)</span></h1>
-  <p class="s">Prototype. Open kaartlagen van PDOK over elkaar. Klik op de kaart voor perceelinformatie. Sommige lagen (zoals BRP) verschijnen pas als je ver genoeg inzoomt.</p>
-  <button type="button" id="hulpknop">Hoe werkt het?</button>
+  <p class="intro"><b>Wat kan jouw bedrijf bijdragen aan de natuur in het gebied, en wat levert het op?</b> Je ziet wat de provincie met natuur wil rond je percelen (de ambitiekaart), wat bodem, water en hoogte zeggen, en welke subsidie of regeling past. Je eindigt met een verslag voor het gesprek met terreinbeheerder, collectief of provincie.</p>
+  <ol class="stappen"><li>Zoek je plek</li><li>Zet je percelen erin (Mijn bedrijf)</li><li>Bekijk de kaarten, probeer beheer uit en maak het verslag</li></ol>
+  <div class="knoppen"><button type="button" id="hulpknop">Hoe werkt het?</button><button type="button" id="deelknop" title="Kopieer een link naar deze plek met de kaarten die aan staan">Deel deze kaart</button></div>
+  <p class="s" id="deelstat" aria-live="polite" style="margin:-6px 0 8px"></p>
   <form id="zoek"><input type="search" id="q" placeholder="Zoek adres of plaats"><button>Zoek</button></form>
   <ul id="hits"></ul>
-  <h2>Kaartlagen</h2>
-  <div id="layers"></div>
-  <h2>Mijn bedrijf: analyse en verslag</h2>
-  <div id="bedrijf"></div>
-  <h2>Simulatie beheer</h2>
-  <div id="simulatie"></div>
+  <details class="sectie" open><summary>Mijn bedrijf: percelen, analyse en verslag</summary>
+  <div id="bedrijf"></div></details>
+  <details class="sectie" open><summary>Kaartlagen</summary>
+  <p class="s" style="margin-bottom:6px">Vink een kaart aan. Klik daarna op de kaart om te zien wat de lagen op die plek zeggen. Sommige lagen (zoals gewaspercelen) verschijnen pas als je ver genoeg inzoomt.</p>
+  <div id="layers"></div></details>
+  <details class="sectie" open><summary>Simulatie beheer</summary>
+  <div id="simulatie"></div></details>
+  <details class="sectie"><summary>Eigen materiaal toevoegen</summary>
   <h2>Screenshot over de kaart leggen</h2>
   <div id="scr">
     <p class="s">Bijvoorbeeld een schermafbeelding uit Google Maps waarin je een gebied hebt aangegeven. Zoom eerst de kaart naar ongeveer hetzelfde gebied. Het plaatje wordt dan over het huidige kaartbeeld gelegd. Sleep de twee hoekpunten om het precies passend te maken. Het plaatje blijft op je eigen computer en wordt nergens geüpload.</p>
@@ -69,30 +99,51 @@ dialog#hulp h2{color:var(--ink);font-size:17px;margin:0 0 8px}dialog#hulp ol{pad
       <div class="rij"><button type="button" class="licht" id="scrhier">Leg op huidig beeld</button><button type="button" class="licht" id="scrhoek">Verberg hoekpunten</button><button type="button" class="licht" id="scrweg">Verwijder</button></div>
     </div>
   </div>
-  <h2>Eigen kaartlaag toevoegen (WMS)</h2>
-  <p class="s">Bijvoorbeeld de beheertypenkaart uit het geoloket van je provincie. Plak de WMS-url.</p>
+  <h2>Kaartlaag van een andere website (WMS-link)</h2>
+  <p class="s">Veel overheden bieden hun kaarten aan als kaartdienst (WMS). Plak de link, bijvoorbeeld van de beheertypenkaart uit het geoloket van je provincie of waterschap. De kaart komt onder "Meer lagen".</p>
   <form id="eigen" style="flex-wrap:wrap"><input type="search" id="wmsnaam" placeholder="Naam (optioneel)"><input type="search" id="wmsurl" placeholder="https://.../wms" required><button>Voeg toe</button></form>
-  <p class="s">Bronnen: PDOK (Kadaster, RVO, BZK/BRO, Rijkswaterstaat, provincies), RIVM, provincies (natuurbeheerplannen), Esri NL (Topotijdreis). Open data.</p>
+  </details>
+  <p class="s" style="margin-top:14px">Prototype. Bronnen: PDOK (Kadaster, RVO, BZK/BRO, Rijkswaterstaat, provincies), RIVM, provincies (natuurbeheerplannen), Esri NL (Topotijdreis). Open data. Je percelen blijven in je eigen browser.</p>
 </aside>
 <div id="map"></div>
 <dialog id="hulp">
-  <h2>Hoe werkt de kaarttool?</h2>
-  <p>Met deze kaart leg je open kaartlagen over landbouw, bodem, water en natuur over elkaar. Zo zie je per perceel wat er speelt en welke kansen er zijn. Handig als start voor een gesprek tussen boer en terreinbeheerder.</p>
+  <h2>Welkom bij Natuurondernemer NL</h2>
+  <p>Deze kaart helpt boeren, adviseurs en studenten om te zien <b>waar een bedrijf naartoe kan bewegen</b>: wat wil de provincie met natuur rond de percelen, wat zeggen bodem, water en hoogte, en welk beheer past en wat levert dat op? Zo heb je een goede basis voor het gesprek tussen boer en terreinbeheerder, het agrarisch collectief of de provincie.</p>
+  <p>De belangrijkste kaart is de <b>natuurambitie van de provincie</b> (uit het natuurbeheerplan). Die staat al aan en kiest vanzelf de provincie waar je kijkt.</p>
   <ol>
-    <li><b>Zoek een plek.</b> Typ een adres of plaats linksboven, of zoom en sleep de kaart.</li>
-    <li><b>Zet kaartlagen aan.</b> Vink links een laag aan. Bij sommige lagen kies je een onderdeel in het keuzemenu. Met de schuif maak je een laag doorzichtiger. Gewaspercelen verschijnen pas als je ver genoeg inzoomt.</li>
-    <li><b>Lees de legenda.</b> Rechts staat bij elke actieve laag wat de kleuren betekenen en waarom de laag ertoe doet.</li>
-    <li><b>Klik op een perceel.</b> Rechts zie je wat elke actieve laag over die plek zegt, plus een overzicht van ecosysteemdiensten met kansen. Klik een dienst open voor uitleg en "Toon op kaart".</li>
-    <li><b>Kijk terug in de tijd.</b> Zet de Topotijdreis aan en kies een jaar om te zien hoe het gebied er vroeger uitzag.</li>
-    <li><b>Zet je eigen bedrijf erin.</b> Onder "Mijn bedrijf" klik je je percelen aan op de gewaspercelenkaart, teken je ze in of laad je een bestand (GeoJSON of KML). Ze blijven in je eigen browser en je kunt ze exporteren.</li>
-    <li><b>Simuleer beheer.</b> Onder "Simulatie beheer" kies je per perceel een maatregel. Je ziet of het past bij het natuurbeheerplan, ANLb en de eco-regeling, hoeveel eco-punten het oplevert, wat de terreinbeheerder wint en (als je saldi invult) hoe groot het subsidiegat is.</li>
-    <li><b>Analyseer je bedrijf en maak een verslag.</b> Klik onder "Mijn bedrijf" op "Analyseer mijn bedrijf". Je ziet per perceel bodem, grondwater, ligging en hoe het naar kruidenrijk grasland kan. Met "Maak Word-verslag" krijg je één Word-bestand met de percelen, kruidenrijk grasland, de simulatie, per kaartlaag een kaart met legenda, de Topotijdreis, kansen en een gespreksagenda. Wil je een stuk natuur of een ander gebied analyseren? Teken het dan in als perceel.</li>
-    <li><b>Eigen materiaal toevoegen.</b> Leg een screenshot (bijvoorbeeld uit Google Maps) over de kaart, of plak de link van een kaartdienst (WMS) van bijvoorbeeld je provincie.</li>
+    <li><b>Zoek je plek.</b> Typ een adres of plaats linksboven.</li>
+    <li><b>Zet je percelen erin.</b> Onder "Mijn bedrijf" klik je je percelen aan op de gewaspercelenkaart, teken je ze in of laad je een bestand. Ze blijven in je eigen browser.</li>
+    <li><b>Analyseer en maak het verslag.</b> Klik op "Analyseer mijn bedrijf" en daarna op "Maak Word-verslag". Het verslag begint met een inleiding over het bedrijf, tips voor natuurinclusief werken en hoe je bijdraagt aan de plannen in het gebied. Daarna volgen de details per perceel en per kaart.</li>
   </ol>
-  <p class="s">Let op: dit is een prototype. De kaarten komen uit open bronnen (PDOK, RIVM) en zijn deels modelkaarten. Gebruik ze als startpunt, niet als meting op perceelniveau.</p>
-  <form method="dialog" style="justify-content:flex-end"><button>Begrepen</button></form>
+  <details><summary>Meer uitleg</summary>
+  <ul>
+    <li><b>Kaarten bekijken.</b> Vink links een kaart aan. Bij sommige kaarten kies je een onderdeel in het menu, met de schuif maak je de kaart doorzichtiger. Rechts staat de legenda met uitleg.</li>
+    <li><b>Klik op de kaart.</b> Je ziet wat elke kaart die aan staat over die plek zegt, plus de kansen voor ecosysteemdiensten. Op een telefoon verschijnt dit onderin.</li>
+    <li><b>Simuleer beheer.</b> Onder "Simulatie beheer" kies je per perceel een maatregel. Je ziet of het past bij het natuurbeheerplan, ANLb en de eco-regeling, hoeveel eco-punten het oplevert, wat de terreinbeheerder wint en (als je saldi invult) hoe groot het subsidiegat is.</li>
+    <li><b>Kijk terug in de tijd.</b> Zet de Topotijdreis aan en kies een jaar.</li>
+    <li><b>Deel de kaart.</b> "Deel deze kaart" kopieert een link met de plek en de kaarten die aan staan. Je percelen zitten daar niet in; die deel je met "Exporteer" onder Mijn bedrijf.</li>
+    <li><b>Eigen materiaal.</b> Leg een screenshot over de kaart of voeg een kaartlaag van een andere website toe (onderaan links).</li>
+    <li><b>Visie (actueel).</b> Het tweede tabblad laat zien wat er vanuit Den Haag aankomt over landbouw en natuur.</li>
+  </ul>
+  </details>
+  <details><summary>Begrippen</summary>
+  <dl>
+    <dt>Natuurbeheerplan en ambitiekaart</dt><dd>Plan van de provincie: waar welke natuur is (beheertypen) en waar ze die op termijn wil hebben (ambitie).</dd>
+    <dt>ANLb</dt><dd>Agrarisch natuur- en landschapsbeheer: vergoeding voor natuurbeheer op boerenland, via het agrarisch collectief, alleen in het zoekgebied van de provincie.</dd>
+    <dt>Eco-regeling</dt><dd>Jaarlijkse GLB-vergoeding van RVO voor groene maatregelen op het hele bedrijf (punten per hectare).</dd>
+    <dt>NNN</dt><dd>Natuurnetwerk Nederland: bestaande en geplande natuurgebieden die de provincie beschermt.</dd>
+    <dt>Natura 2000</dt><dd>Europees beschermde natuurgebieden; hier spelen stikstof en vergunningen.</dd>
+    <dt>BRP</dt><dd>Basisregistratie Gewaspercelen: het gewas dat de boer elk jaar opgeeft bij RVO.</dd>
+    <dt>Gt, GHG, GLG</dt><dd>Grondwatertrap: hoe nat of droog de grond is. GHG is de gemiddeld hoogste en GLG de gemiddeld laagste grondwaterstand.</dd>
+    <dt>AHN</dt><dd>Actueel Hoogtebestand Nederland: hoogte van het land ten opzichte van NAP.</dd>
+    <dt>WMS</dt><dd>Een kaartdienst op internet: een link waarmee je een kaart van een andere organisatie in deze tool laat zien.</dd>
+  </dl>
+  </details>
+  <p class="s">Let op: dit is een prototype. De kaarten komen uit open bronnen en zijn deels modelkaarten. Gebruik ze als startpunt, niet als meting op perceelniveau.</p>
+  <form method="dialog" style="justify-content:flex-end"><button>Aan de slag</button></form>
 </dialog>
 <aside id="rechts">
+  <button type="button" id="sluitpaneel">Sluiten</button>
   <h2 style="margin-top:0">Op dit punt</h2>
   <div id="info"><p class="s">Klik op een locatie in de kaart. Je ziet dan per actieve laag wat die over deze plek zegt.</p></div>
   <h2>Kansen ecosysteemdiensten op dit punt</h2>
@@ -107,32 +158,36 @@ const P='https://service.pdok.nl/';
 // Kaartlagen. 'pref' = voorkeurslaag als die in de dienst bestaat; anders eerste laag.
 const U="Kaarten uit het natuurbeheerplan van de provincie: de beheertypenkaart (huidig natuurbeheer, subsidie SNL), de ambitiekaart (gewenste natuur op termijn), het zoekgebied agrarisch natuurbeheer (waar ANLb mogelijk is: open grasland A11, open akkerland A12, dooradering A15) en zoekgebieden water en klimaat. ";
 const LAYERS=[
- {id:'brp',uitleg:'Gewas dat de boer dit jaar heeft opgegeven bij RVO (peildatum 15 mei). Laat zien hoe het land nu gebruikt wordt.',name:'Gewaspercelen (BRP)',grp:'Landbouw',url:P+'rvo/gewaspercelen/wms/v1_0',pref:'BrpGewas',op:.6,on:true},
- {id:'bodem',uitleg:'Bodemtype tot ca. 1,2 m diepte (zand, klei, veen, enz.). Klik op een perceel voor de bodemcode en omschrijving. Basis voor vruchtbaarheid, draagkracht en vochthuishouding.',name:'Bodemkaart 1:50.000',grp:'Abiotiek',url:P+'bzk/bro-bodemkaart/wms/v1_0',pref:'soilarea',op:.6},
- {id:'gw',uitleg:'Hoe diep het grondwater staat. Gt-klassen lopen van I (zeer nat) tot VIII (zeer droog). GHG is de gemiddeld hoogste en GLG de gemiddeld laagste grondwaterstand in cm onder maaiveld. Natte gronden passen vaak beter bij grasland of natuur.',name:'Grondwaterspiegeldiepte (GHG/GLG/Gt)',grp:'Abiotiek',url:P+'bzk/bro-grondwaterspiegeldiepte/wms/v2_0',pref:'bro-grondwaterspiegeldieptemetingen-GT',op:.6},
- {id:'geo',uitleg:'Landvormen zoals dekzandruggen, beekdalen en vlakten. Verklaart hoogteverschillen en waarom bodem en water verschillen over korte afstand.',name:'Geomorfologische kaart',grp:'Abiotiek',url:P+'bzk/bro-geomorfologischekaart/wms/v2_0',op:.6},
- {id:'ahn',uitleg:'Hoogte van het maaiveld in meters ten opzichte van NAP. Laagtes zijn natter en vaak kwelrijk, hogere delen droger.',name:'Hoogte (AHN, maaiveld)',grp:'Abiotiek',url:P+'rws/ahn/wms/v1_0',pref:'dtm_05m',op:.7},
- {id:'fgr',uitleg:'Indeling van Nederland in landschapstypen (zoals zeekleigebied, hogere zandgronden). Bepaalt welke natuur- en landbouwvormen hier van nature passen.',name:'Fysisch-geografische regio\'s',grp:'Landschap',url:P+'rvo/fysisch-geografische-regios/wms/v1_0',op:.5},
- {id:'nnn',uitleg:'Natuurnetwerk Nederland: bestaande en geplande natuurgebieden die provincies beschermen. Grond hierin of ernaast is relevant voor omvorming, ruil of agrarisch natuurbeheer.',name:'Natuurnetwerk Nederland',grp:'Natuur',url:P+'provincies/natuurnetwerk-nederland/wms/v1_0',op:.5},
- {id:'n2k',uitleg:'Europees beschermde natuurgebieden. Rond deze gebieden spelen stikstof, waterpeil en vergunningen een grote rol.',name:'Natura 2000',grp:'Natuur',url:P+'rvo/natura2000/wms/v1_0',op:.5,on:true},
- {id:'ndep',name:'Stikstofdepositie (RIVM, grootschalig)',grp:'Natuur',url:'https://data.rivm.nl/geo/ank/wms',op:.6,only:['rivm_r19_gm_n-depositie']},
- {id:'ank',name:'Ecosysteemdiensten (Atlas Natuurlijk Kapitaal)',grp:'Kansen',url:'https://data.rivm.nl/geo/ank/wms',op:.6,only:['altr_a06_ri_bodemcbalans','altr_a14_ri_bodemctotaal','rivm_r60_gm_geschiktehabitatbestuivers','rivm_r4_gm_waterreg','altr_a19_gv_vochtlverm','rivm_r201a_20170608_gm_fysische_geschiktheid_akker_10m','rivm_r201c_20170608_gm_fysische_geschiktheid_gras_10m','rivm_r15_20120601_pc_no3_5m','vw_ank_sovon_20200605_iba','altr_a21_gv_landbeleving','rivm_r6_gm_habitatbiod']},
- {id:'bodem2',name:'Bodemkwaliteit en koolstof (afgeleid)',grp:'Abiotiek',url:'https://data.rivm.nl/geo/ank/wms',op:.6,only:['altr_a04_gi_bodemC','rivm_r1_gm_soilstr','rivm_r2_gm_nutrcycl','rivm_r3_gm_diseasesupp','rivm_r8_gm_climatereg','rivm_r5_gm_naturalatt']},
- {id:'pvis',name:'Omgevingsvisie en ruimtelijke plannen (Wro)',grp:'Beleid en visie',url:P+'kadaster/plu/wms/v1_0',op:.5,match:/structuurvisie|provinciaal|enkelbestemming|dubbelbestemming|gebiedsaanduiding|bestemmingsplangebied/i,pref:'structuurvisiegebied_g',uitleg:'Ruimtelijke plannen uit het oude stelsel (Wet ruimtelijke ordening): structuurvisies van rijk, provincie en gemeente, provinciale plannen en bestemmingsplannen (enkelbestemming = wat er mag, gebiedsaanduiding = extra regels zoals weidevogelgebied of beschermd landschap). Stand van ca. 2024; sinds de Omgevingswet staan nieuwe plannen op omgevingsloket.nl. Gebruik dit als richting, controleer altijd het actuele omgevingsplan.'},
- {id:'plb',name:'Provinciaal landschapsbeleid',grp:'Beleid en visie',url:P+'provincies/provinciaal-landschapsbeleid/wms/v1_0',op:.5,uitleg:'Landschappen die provincies in hun omgevingsverordening beschermen (bijv. Nationale Landschappen, Werelderfgoed, provinciale kernkwaliteiten). Hier gelden regels voor bebouwing, beplanting en verkaveling, maar ook kansen voor landschapsbeheer en ANLb-landschapselementen.'},
- {id:'stil',name:'Stiltegebieden',grp:'Beleid en visie',url:P+'provincies/stiltegebieden/wms/v1_0',op:.5,uitleg:'Door de provincie aangewezen stiltegebieden. Hier gelden regels voor geluid (bijv. evenementen, gemotoriseerde recreatie). Vaak samenvallend met waardevolle natuur en rustgebied voor vogels.'},
- {id:'flv',name:'Provincie Flevoland: natuurambitie, ANLb-zoekgebied en visie',grp:'Beleid en visie',url:'https://geo2.flevoland.nl/geoserver/Extern/wms',op:.6,match:/imna|nnn|bossenstrategie|chw|kernkwal|landelijkgebied|stikstof|paszon|krw|nvo|gebiedsnamen|npnl|kiekendief|ncb_|rijpkavel/i,skip:/grgebruiker|grondgebruiker/i,filter:'imna',pref:'gn_imna_agrarischzoekgebied',uitleg:'Lagen van de provincie Flevoland (geo2.flevoland.nl). IMNA = natuurbeheerplan: huidige beheertypen en ambitie, en de Agrarische zoekgebieden (akkerland, grasland, dooradering) waarbinnen ANLb-subsidie voor agrarisch natuurbeheer mogelijk is. Verder Natuurnetwerk met ecologische verbindingen en zoekgebieden, bossenstrategie, cultuurhistorische kernkwaliteiten, landelijk gebied uit de omgevingsvisie, stikstof en waterkwaliteit (KRW). Alleen voor Flevoland.'},
- {id:'fry',name:'Provincie Fryslân: natuurbeheerplan en ANLb',grp:'Beleid en visie',url:'https://geoportaal.fryslan.nl/arcgis/services/ProvinciaalGeoRegister/PGR2/MapServer/WMSServer',op:.6,match:/natuurbeheer|beheergebied|beheertype|ambitie|anlb|leefgebied|agrarisch|weidevogel|natuurnetwerk|nnn/i,pref:'Natuurbeheerplannen_2026_-_BeheergebiedAmbitie10910',uitleg:'Natuurbeheerplan van de provincie Fryslân: huidige beheertypen, ambitie en de leefgebieden waarbinnen ANLb-subsidie (agrarisch natuurbeheer) mogelijk is. Alleen voor Fryslân.'},
- {id:'gro',name:'Provincie Groningen: natuurbeheerplan en ANLb',grp:'Beleid en visie',url:'https://geoservices.provinciegroningen.nl/server/services/LandelijkGebied/Natuur/MapServer/WmsServer',op:.6,match:/2026|2027|Coordinatiegebieden|Invloedsgebieden/i,pref:'Natuurbeheerplan2026ZoekgebiedAgrarisch',uitleg:'Natuurbeheerplan van de provincie Groningen (2026 en ontwerp 2027): beheertypen en ambitie, agrarische zoekgebieden voor ANLb (open akkerland A12, open grasland A11, dooradering A15), zoekgebieden water en klimaat, en de werkgebieden van agrarische collectieven en terreinbeheerders. Alleen voor Groningen.'},
- {id:'ov',name:'Provincie Overijssel: natuurbeheerplan en ANLb',grp:'Beleid en visie',url:'https://services.geodataoverijssel.nl/geoserver/B46_natuur_en_landschap/wms',op:.6,match:/NBP_?2027|Natuurbeheerplan_2027|ANLB|Bossenstrategie|weidevogel|Leefgebieden_Natura/i,skip:/Wijziging/i,pref:'B46_Geconsolideerde_kaart_Zoekgebied_Agrarisch_Natuurbeheer_netto_NBP_2027',uitleg:U+'Overijssel geeft de ambitiekaart in twee delen: openstelling (waar nu subsidie kan) en potenties. Natuurbeheerplan 2027, alleen voor Overijssel.'},
- {id:'gld',name:'Provincie Gelderland: natuurbeheerplan',grp:'Beleid en visie',url:'https://geoserver.gelderland.nl/geoserver/ngr_d/wms',op:.6,match:/^PN2[67]_/,pref:'PN27_ZoekGebiedAgrarisch',titels:{PN26_BeheerGebied:'2026 Beheertypenkaart',PN26_BeheerGebiedAmbitie:'2026 Ambitiekaart',PN26_ZoekGebiedAgrarisch:'2026 Zoekgebied agrarisch (ANLb)',PN26_ZoekGebiedKlimaat:'2026 Zoekgebied klimaat',PN26_ZoekGebiedWater:'2026 Zoekgebied water',PN27_BeheerGebied:'2027 Beheertypenkaart',PN27_BeheerGebiedAmbitie:'2027 Ambitiekaart',PN27_ZoekGebiedAgrarisch:'2027 Zoekgebied agrarisch (ANLb)',PN27_ZoekGebiedKlimaat:'2027 Zoekgebied klimaat',PN27_ZoekGebiedWater:'2027 Zoekgebied water'},uitleg:U+'Natuurbeheerplan 2026 en 2027 (ontwerp), alleen voor Gelderland.'},
- {id:'ut',name:'Provincie Utrecht: natuurbeheerplan en ANLb',grp:'Beleid en visie',url:'https://services.geodata-utrecht.nl/geoserver/n01_2_2_natuur_natuurbeheerplan/wms',op:.6,match:/^Natuurbeheerplan_202[67]/i,skip:/Wijziging/i,pref:'Natuurbeheerplan_2027_-_Zoekgebied_Agrarisch',uitleg:U+'Utrecht toont ook de gebieden waar ANLb is opengesteld en een risicokaart plas-dras. Natuurbeheerplan 2026 en ontwerp 2027, alleen voor Utrecht.'},
- {id:'nh',name:'Provincie Noord-Holland: natuurbeheerplan en ANLb',grp:'Beleid en visie',url:'https://geoservices.noord-holland.nl/ags/services/oi_op/oi_natuurbeheerplan/MapServer/WMSServer',op:.6,only:['89','92','91','87','85','83','94','95','80','7','8','9'],pref:'89',titels:{'80':'Ambitiekaart (beheertype) 2027','83':'Zoekgebied klimaat K01.01 (2027)','85':'Zoekgebied water W01.01 (2027)','87':'Leefgebied dooradering A15 (2027)','89':'Leefgebied open akkerland A12 (2027)','91':'Weidevogelland met riet A11.02 (2027)','92':'Weidevogelgrasland open landschap A11.01 (2027)','94':'Beheertypenkaart natuurtypen N (2027)','95':'Beheertypenkaart landschapstypen L (2027)','7':'Openstelling ANLb 2027: akker- en struweelvogels','8':'Openstelling ANLb 2027: rond stikstofgevoelige Natura 2000','9':'Openstelling ANLb 2027: gruttogebieden'},uitleg:U+'Noord-Holland geeft per leefgebied een aparte kaart en aparte openstellingskaarten voor ANLb 2027. Alleen voor Noord-Holland.'},
- {id:'zh',name:'Provincie Zuid-Holland: natuurbeheerplan',grp:'Beleid en visie',url:'https://geodata.zuid-holland.nl/geoserver/landelijk_gebied/wms',op:.6,match:/^NBP_202[67]_/i,pref:'NBP_2027_AGRARISCH_ZOEKGEBIED',uitleg:U+'Natuurbeheerplan 2026 en 2027, alleen voor Zuid-Holland.'},
- {id:'zl',name:'Provincie Zeeland: natuurbeheerplan en ANLb',grp:'Beleid en visie',url:'https://opengeodata.zeeland.nl/geoserver/natuur/wms',op:.6,only:['ext_nat_nbp','ext_nat_nbpont027','ext_nat_agz','ext_nat_nbpagzont027','ext_nat_nbpzkgebwtr027','ext_nat_nbpzkgebkli027'],pref:'ext_nat_agz',titels:{ext_nat_nbp:'Natuurbeheerplan (beheertypen en ambitie), vigerend',ext_nat_nbpont027:'Natuurbeheerplan ontwerp 2027',ext_nat_agz:'Agrarische zoekgebieden (ANLb), vigerend',ext_nat_nbpagzont027:'Agrarische zoekgebieden ontwerp 2027',ext_nat_nbpzkgebwtr027:'Zoekgebied water 2027',ext_nat_nbpzkgebkli027:'Zoekgebied klimaat 2027'},uitleg:U+'Alleen voor Zeeland.'},
- {id:'dw',name:'Drinkwaterbescherming (RIVM)',grp:'Water',url:'https://data.rivm.nl/geo/ank/wms',op:.5,only:['rivm_r79_rg_grondwaterbeschermingsgebiedendrinkwater','rivm_r82_rg_waterwingebiedendrinkwater','rivm_r78_rg_boringsvrijezonesdrinkwater']}
+ {id:'brp',groep:'landbouw',uitleg:'Gewas dat de boer dit jaar heeft opgegeven bij RVO (peildatum 15 mei). Laat zien hoe het land nu gebruikt wordt.',name:'Gewaspercelen (BRP)',grp:'Landbouw',url:P+'rvo/gewaspercelen/wms/v1_0',pref:'BrpGewas',op:.6,on:true},
+ {id:'bodem',groep:'bodem',uitleg:'Bodemtype tot ca. 1,2 m diepte (zand, klei, veen, enz.). Klik op een perceel voor de bodemcode en omschrijving. Basis voor vruchtbaarheid, draagkracht en vochthuishouding.',name:'Bodemkaart',grp:'Abiotiek',url:P+'bzk/bro-bodemkaart/wms/v1_0',pref:'soilarea',op:.6},
+ {id:'gw',groep:'bodem',uitleg:'Hoe diep het grondwater staat. Gt-klassen lopen van I (zeer nat) tot VIII (zeer droog). GHG is de gemiddeld hoogste en GLG de gemiddeld laagste grondwaterstand in cm onder maaiveld. Natte gronden passen vaak beter bij grasland of natuur.',name:'Grondwater: hoe nat of droog (Gt)',grp:'Abiotiek',url:P+'bzk/bro-grondwaterspiegeldiepte/wms/v2_0',pref:'bro-grondwaterspiegeldieptemetingen-GT',op:.6},
+ {id:'geo',groep:'meer',uitleg:'Landvormen zoals dekzandruggen, beekdalen en vlakten. Verklaart hoogteverschillen en waarom bodem en water verschillen over korte afstand.',name:'Geomorfologische kaart',grp:'Abiotiek',url:P+'bzk/bro-geomorfologischekaart/wms/v2_0',op:.6},
+ {id:'ahn',groep:'bodem',uitleg:'Hoogte van het maaiveld in meters ten opzichte van NAP. Laagtes zijn natter en vaak kwelrijk, hogere delen droger.',name:'Hoogte van het land (AHN)',grp:'Abiotiek',url:P+'rws/ahn/wms/v1_0',pref:'dtm_05m',op:.7},
+ {id:'fgr',groep:'meer',uitleg:'Indeling van Nederland in landschapstypen (zoals zeekleigebied, hogere zandgronden). Bepaalt welke natuur- en landbouwvormen hier van nature passen.',name:'Fysisch-geografische regio\'s',grp:'Landschap',url:P+'rvo/fysisch-geografische-regios/wms/v1_0',op:.5},
+ {id:'nnn',groep:'beleid',uitleg:'Natuurnetwerk Nederland: bestaande en geplande natuurgebieden die provincies beschermen. Grond hierin of ernaast is relevant voor omvorming, ruil of agrarisch natuurbeheer.',name:'Natuurnetwerk Nederland',grp:'Natuur',url:P+'provincies/natuurnetwerk-nederland/wms/v1_0',op:.5},
+ {id:'n2k',groep:'beleid',uitleg:'Europees beschermde natuurgebieden. Rond deze gebieden spelen stikstof, waterpeil en vergunningen een grote rol.',name:'Natura 2000',grp:'Natuur',url:P+'rvo/natura2000/wms/v1_0',op:.5,on:true},
+ {id:'ndep',groep:'beleid',name:'Stikstofdepositie (RIVM, grootschalig)',grp:'Natuur',url:'https://data.rivm.nl/geo/ank/wms',op:.6,only:['rivm_r19_gm_n-depositie']},
+ {id:'ank',groep:'landbouw',name:'Bodem en ecosysteemdiensten (RIVM-modelkaarten)',uitleg:'Landelijke modelkaarten van het RIVM (Atlas Natuurlijk Kapitaal) over bodemkwaliteit, koolstof, water, bestuivers en geschiktheid voor akkerbouw of grasland. Kies een kaart in het menu. Klik op de kaart: rechts staan alle diensten op dat punt met wat je kunt doen.',grp:'Kansen',url:'https://data.rivm.nl/geo/ank/wms',op:.6,only:['altr_a06_ri_bodemcbalans','altr_a14_ri_bodemctotaal','rivm_r60_gm_geschiktehabitatbestuivers','rivm_r4_gm_waterreg','altr_a19_gv_vochtlverm','rivm_r201a_20170608_gm_fysische_geschiktheid_akker_10m','rivm_r201c_20170608_gm_fysische_geschiktheid_gras_10m','rivm_r15_20120601_pc_no3_5m','vw_ank_sovon_20200605_iba','altr_a21_gv_landbeleving','rivm_r6_gm_habitatbiod','altr_a04_gi_bodemC','rivm_r1_gm_soilstr','rivm_r2_gm_nutrcycl','rivm_r3_gm_diseasesupp','rivm_r8_gm_climatereg','rivm_r5_gm_naturalatt']},
+ {id:'pvis',groep:'beleid',name:'Bestemmingsplan en omgevingsvisie',grp:'Beleid en visie',url:P+'kadaster/plu/wms/v1_0',op:.5,match:/structuurvisie|provinciaal|enkelbestemming|dubbelbestemming|gebiedsaanduiding|bestemmingsplangebied/i,pref:'structuurvisiegebied_g',uitleg:'Ruimtelijke plannen uit het oude stelsel (Wet ruimtelijke ordening): structuurvisies van rijk, provincie en gemeente, provinciale plannen en bestemmingsplannen (enkelbestemming = wat er mag, gebiedsaanduiding = extra regels zoals weidevogelgebied of beschermd landschap). Stand van ca. 2024; sinds de Omgevingswet staan nieuwe plannen op omgevingsloket.nl. Gebruik dit als richting, controleer altijd het actuele omgevingsplan.'},
+ {id:'plb',groep:'meer',name:'Provinciaal landschapsbeleid',grp:'Beleid en visie',url:P+'provincies/provinciaal-landschapsbeleid/wms/v1_0',op:.5,uitleg:'Landschappen die provincies in hun omgevingsverordening beschermen (bijv. Nationale Landschappen, Werelderfgoed, provinciale kernkwaliteiten). Hier gelden regels voor bebouwing, beplanting en verkaveling, maar ook kansen voor landschapsbeheer en ANLb-landschapselementen.'},
+ {id:'stil',groep:'meer',name:'Stiltegebieden',grp:'Beleid en visie',url:P+'provincies/stiltegebieden/wms/v1_0',op:.5,uitleg:'Door de provincie aangewezen stiltegebieden. Hier gelden regels voor geluid (bijv. evenementen, gemotoriseerde recreatie). Vaak samenvallend met waardevolle natuur en rustgebied voor vogels.'},
+ {id:'flv',verborgen:true,name:'Provincie Flevoland: natuurambitie, ANLb-zoekgebied en visie',grp:'Beleid en visie',url:'https://geo2.flevoland.nl/geoserver/Extern/wms',op:.6,match:/imna|nnn|bossenstrategie|chw|kernkwal|landelijkgebied|stikstof|paszon|krw|nvo|gebiedsnamen|npnl|kiekendief|ncb_|rijpkavel/i,skip:/grgebruiker|grondgebruiker/i,filter:'imna',pref:'gn_imna_agrarischzoekgebied',uitleg:'Lagen van de provincie Flevoland (geo2.flevoland.nl). IMNA = natuurbeheerplan: huidige beheertypen en ambitie, en de Agrarische zoekgebieden (akkerland, grasland, dooradering) waarbinnen ANLb-subsidie voor agrarisch natuurbeheer mogelijk is. Verder Natuurnetwerk met ecologische verbindingen en zoekgebieden, bossenstrategie, cultuurhistorische kernkwaliteiten, landelijk gebied uit de omgevingsvisie, stikstof en waterkwaliteit (KRW). Alleen voor Flevoland.'},
+ {id:'fry',verborgen:true,name:'Provincie Fryslân: natuurbeheerplan en ANLb',grp:'Beleid en visie',url:'https://geoportaal.fryslan.nl/arcgis/services/ProvinciaalGeoRegister/PGR2/MapServer/WMSServer',op:.6,match:/natuurbeheer|beheergebied|beheertype|ambitie|anlb|leefgebied|agrarisch|weidevogel|natuurnetwerk|nnn/i,pref:'Natuurbeheerplannen_2026_-_BeheergebiedAmbitie10910',uitleg:'Natuurbeheerplan van de provincie Fryslân: huidige beheertypen, ambitie en de leefgebieden waarbinnen ANLb-subsidie (agrarisch natuurbeheer) mogelijk is. Alleen voor Fryslân.'},
+ {id:'gro',verborgen:true,name:'Provincie Groningen: natuurbeheerplan en ANLb',grp:'Beleid en visie',url:'https://geoservices.provinciegroningen.nl/server/services/LandelijkGebied/Natuur/MapServer/WmsServer',op:.6,match:/2026|2027|Coordinatiegebieden|Invloedsgebieden/i,pref:'Natuurbeheerplan2026ZoekgebiedAgrarisch',uitleg:'Natuurbeheerplan van de provincie Groningen (2026 en ontwerp 2027): beheertypen en ambitie, agrarische zoekgebieden voor ANLb (open akkerland A12, open grasland A11, dooradering A15), zoekgebieden water en klimaat, en de werkgebieden van agrarische collectieven en terreinbeheerders. Alleen voor Groningen.'},
+ {id:'ov',verborgen:true,name:'Provincie Overijssel: natuurbeheerplan en ANLb',grp:'Beleid en visie',url:'https://services.geodataoverijssel.nl/geoserver/B46_natuur_en_landschap/wms',op:.6,match:/NBP_?2027|Natuurbeheerplan_2027|ANLB|Bossenstrategie|weidevogel|Leefgebieden_Natura/i,skip:/Wijziging/i,pref:'B46_Geconsolideerde_kaart_Zoekgebied_Agrarisch_Natuurbeheer_netto_NBP_2027',uitleg:U+'Overijssel geeft de ambitiekaart in twee delen: openstelling (waar nu subsidie kan) en potenties. Natuurbeheerplan 2027, alleen voor Overijssel.'},
+ {id:'gld',verborgen:true,name:'Provincie Gelderland: natuurbeheerplan',grp:'Beleid en visie',url:'https://geoserver.gelderland.nl/geoserver/ngr_d/wms',op:.6,match:/^PN2[67]_/,pref:'PN27_ZoekGebiedAgrarisch',titels:{PN26_BeheerGebied:'2026 Beheertypenkaart',PN26_BeheerGebiedAmbitie:'2026 Ambitiekaart',PN26_ZoekGebiedAgrarisch:'2026 Zoekgebied agrarisch (ANLb)',PN26_ZoekGebiedKlimaat:'2026 Zoekgebied klimaat',PN26_ZoekGebiedWater:'2026 Zoekgebied water',PN27_BeheerGebied:'2027 Beheertypenkaart',PN27_BeheerGebiedAmbitie:'2027 Ambitiekaart',PN27_ZoekGebiedAgrarisch:'2027 Zoekgebied agrarisch (ANLb)',PN27_ZoekGebiedKlimaat:'2027 Zoekgebied klimaat',PN27_ZoekGebiedWater:'2027 Zoekgebied water'},uitleg:U+'Natuurbeheerplan 2026 en 2027 (ontwerp), alleen voor Gelderland.'},
+ {id:'ut',verborgen:true,name:'Provincie Utrecht: natuurbeheerplan en ANLb',grp:'Beleid en visie',url:'https://services.geodata-utrecht.nl/geoserver/n01_2_2_natuur_natuurbeheerplan/wms',op:.6,match:/^Natuurbeheerplan_202[67]/i,skip:/Wijziging/i,pref:'Natuurbeheerplan_2027_-_Zoekgebied_Agrarisch',uitleg:U+'Utrecht toont ook de gebieden waar ANLb is opengesteld en een risicokaart plas-dras. Natuurbeheerplan 2026 en ontwerp 2027, alleen voor Utrecht.'},
+ {id:'nh',verborgen:true,name:'Provincie Noord-Holland: natuurbeheerplan en ANLb',grp:'Beleid en visie',url:'https://geoservices.noord-holland.nl/ags/services/oi_op/oi_natuurbeheerplan/MapServer/WMSServer',op:.6,only:['89','92','91','87','85','83','94','95','80','7','8','9'],pref:'89',titels:{'80':'Ambitiekaart (beheertype) 2027','83':'Zoekgebied klimaat K01.01 (2027)','85':'Zoekgebied water W01.01 (2027)','87':'Leefgebied dooradering A15 (2027)','89':'Leefgebied open akkerland A12 (2027)','91':'Weidevogelland met riet A11.02 (2027)','92':'Weidevogelgrasland open landschap A11.01 (2027)','94':'Beheertypenkaart natuurtypen N (2027)','95':'Beheertypenkaart landschapstypen L (2027)','7':'Openstelling ANLb 2027: akker- en struweelvogels','8':'Openstelling ANLb 2027: rond stikstofgevoelige Natura 2000','9':'Openstelling ANLb 2027: gruttogebieden'},uitleg:U+'Noord-Holland geeft per leefgebied een aparte kaart en aparte openstellingskaarten voor ANLb 2027. Alleen voor Noord-Holland.'},
+ {id:'zh',verborgen:true,name:'Provincie Zuid-Holland: natuurbeheerplan',grp:'Beleid en visie',url:'https://geodata.zuid-holland.nl/geoserver/landelijk_gebied/wms',op:.6,match:/^NBP_202[67]_/i,pref:'NBP_2027_AGRARISCH_ZOEKGEBIED',uitleg:U+'Natuurbeheerplan 2026 en 2027, alleen voor Zuid-Holland.'},
+ {id:'zl',verborgen:true,name:'Provincie Zeeland: natuurbeheerplan en ANLb',grp:'Beleid en visie',url:'https://opengeodata.zeeland.nl/geoserver/natuur/wms',op:.6,only:['ext_nat_nbp','ext_nat_nbpont027','ext_nat_agz','ext_nat_nbpagzont027','ext_nat_nbpzkgebwtr027','ext_nat_nbpzkgebkli027'],pref:'ext_nat_agz',titels:{ext_nat_nbp:'Natuurbeheerplan (beheertypen en ambitie), vigerend',ext_nat_nbpont027:'Natuurbeheerplan ontwerp 2027',ext_nat_agz:'Agrarische zoekgebieden (ANLb), vigerend',ext_nat_nbpagzont027:'Agrarische zoekgebieden ontwerp 2027',ext_nat_nbpzkgebwtr027:'Zoekgebied water 2027',ext_nat_nbpzkgebkli027:'Zoekgebied klimaat 2027'},uitleg:U+'Alleen voor Zeeland.'},
+ {id:'dw',groep:'beleid',name:'Drinkwaterbescherming (RIVM)',grp:'Water',url:'https://data.rivm.nl/geo/ank/wms',op:.5,only:['rivm_r79_rg_grondwaterbeschermingsgebiedendrinkwater','rivm_r82_rg_waterwingebiedendrinkwater','rivm_r78_rg_boringsvrijezonesdrinkwater']}
 ];
-const map=L.map('map',{zoomControl:true}).setView([52.53,5.62],14); // Flevopolder (BRP zichtbaar vanaf ca. 1:50.000)
+// Link: #lat,lon,zoom&lagen=id~sublaag,... (plek en lagen delen)
+const HASH=(()=>{try{const h=decodeURIComponent(location.hash.slice(1));if(!h||h==='visie') return {};
+  const [pos,l]=h.split('&lagen=');const p=pos.split(',').map(Number);
+  return {pos:p.length===3&&p.every(isFinite)?p:null,lagen:l!=null?new Map(l.split(',').filter(Boolean).map(x=>{const i=x.indexOf('~');return i<0?[x,'']:[x.slice(0,i),x.slice(i+1)]})):null}}catch(e){return {}}})();
+if(HASH.lagen) LAYERS.forEach(d=>{d.on=HASH.lagen.has(d.id);if(HASH.lagen.get(d.id)) d.pref=HASH.lagen.get(d.id)});
+const map=L.map('map',{zoomControl:true}).setView(HASH.pos?[HASH.pos[0],HASH.pos[1]]:[52.53,5.62],HASH.pos?HASH.pos[2]:14); // Flevopolder (BRP zichtbaar vanaf ca. 1:50.000)
 const brt=L.tileLayer(P+'brt/achtergrondkaart/wmts/v2_0/grijs/EPSG:3857/{z}/{x}/{y}.png',{maxZoom:19,maxNativeZoom:19,attribution:'Kadaster / PDOK'});
 const lucht=L.tileLayer(P+'hwh/luchtfotorgb/wmts/v1_0/Actueel_orthoHR/EPSG:3857/{z}/{x}/{y}.jpeg',{maxZoom:19,attribution:'Luchtfoto Beeldmateriaal.nl / PDOK'});
 brt.addTo(map);
@@ -169,6 +224,11 @@ const DUID={'altr_a06_ri_bodemcbalans':v=>v<-0.2?'Verliest koolstof':v>0.2?'Legt
 const KANS={"altr_a06_ri_bodemcbalans": "Blijvend grasland of tijdelijk grasland in het bouwplan, vanggewassen en groenbemesters, ruige stalmest of compost, minder diep ploegen. Op veen: hogere waterpeilen. Kansen: koolstofcertificaten (bijv. via Valuta voor Veen of Nationale Koolstofmarkt), ANLb en eco-regeling.", "altr_a14_ri_bodemctotaal": "Hoe hoger, hoe meer een koolstofaanpak oplevert. Combineer vanggewassen, compost en niet-kerende grondbewerking. Laat een nulmeting organische stof doen om later vastlegging aan te tonen voor certificaten.", "rivm_r60_gm_geschiktehabitatbestuivers": "Bloemrijke akkerranden, kruidenrijke slootkanten, houtwallen en later maaien. Vaak te financieren via ANLb (leefgebied droge dooradering) of de eco-regeling. Directe baat bij bestuivingsafhankelijke teelten.", "rivm_r4_gm_waterreg": "Organische stof verhogen, verdichting voorkomen (lichtere machines, banden op lage druk, niet op natte grond rijden) en vaste bodembedekking. Verbetert berijdbaarheid en vermindert uitspoeling.", "altr_a19_gv_vochtlverm": "Laag vochtleverend vermogen: kies droogtetolerante gewassen of rassen, verhoog organische stof, overweeg water vasthouden (stuwen, peilgestuurde drainage). Bij structureel tekort kan extensiever gebruik of natuur rendabeler zijn.", "rivm_r201a_20170608_gm_fysische_geschiktheid_akker_10m": "Zeer geschikt: houd in productie en investeer in bodemkwaliteit. Matig of ongeschikt, zeker naast NNN of Natura 2000: kandidaat voor extensivering, natuurinclusieve teelt, ruil of omvorming naar natuur.", "rivm_r201c_20170608_gm_fysische_geschiktheid_gras_10m": "Matig of ongeschikt grasland (te nat, weinig draagkracht): kansen voor kruidenrijk grasland, later maaien voor weidevogels of vernatting met vergoeding. Goed geschikt: intensief gebruik blijft mogelijk.", "rivm_r15_20120601_pc_no3_5m": "Boven 50 mg/l (de norm): minder stikstof bemesten, vanggewas na de oogst, geen mest in najaar, bufferstroken langs sloten. Extra belangrijk in grondwaterbeschermingsgebieden.", "vw_ank_sovon_20200605_iba": "In of naast dit gebied leveren vogelmaatregelen het meest op: plas-dras, later maaien, nestbescherming, akkervogelranden. Vaak via het agrarisch collectief (ANLb) te financieren.", "altr_a21_gv_landbeleving": "Hoog: kansen voor verbreding zoals boerderijwinkel, recreatie, wandelpaden over het erf, zorg of educatie. Landschapselementen herstellen versterkt dit verder.", "rivm_r6_gm_habitatbiod": "Laag: minder grondbewerking, meer organische stof, ruimere vruchtwisseling en minder chemie. Een levende bodem verbetert structuur, waterhuishouding en ziektewering."};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const box=document.getElementById('layers');
+// Groepen in de lagenlijst (inklapbaar); kaarten met data-groep worden in ui.js op hun plek gezet
+const GROEPEN=[['beleid','Natuurambitie en beleid',true],['landbouw','Landbouw, natuur en kansen',true],['bodem','Bodem, water en hoogte',false],['geschiedenis','Geschiedenis',false],['meer','Meer lagen',false]];
+GROEPEN.forEach(([id,naam,open])=>{const g=document.createElement('details');g.className='groep';g.dataset.g=id;g.open=open;g.innerHTML=`<summary>${naam}<span class="tel"></span></summary><div class="gl"></div>`;box.appendChild(g)});
+const verborgen=document.createElement('div');verborgen.hidden=true;verborgen.id='provlagen';box.appendChild(verborgen);
+const groepBox=id=>box.querySelector(`details.groep[data-g="${id}"] .gl`)||box.querySelector('details.groep[data-g="meer"] .gl');
 
 async function caps(url){
   const r=await fetch(url+'?service=WMS&request=GetCapabilities');
@@ -196,7 +256,7 @@ function addLayer(d){
   <select id="s-${d.id}" aria-label="Sublaag"><option>laden...</option></select>
   <input type="range" id="o-${d.id}" min="0" max="1" step="0.05" value="${d.op}" aria-label="Transparantie">
   <p class="uitleg" id="u-${d.id}"></p><div class="st" id="e-${d.id}"></div><img id="l-${d.id}" alt="Legenda">`;
-  box.appendChild(el);
+  (d.verborgen?verborgen:groepBox(d.groep)).appendChild(el);
   const cb=el.querySelector('input[type=checkbox]'),sel=el.querySelector('select'),rng=el.querySelector('input[type=range]'),leg=el.querySelector('img'),flt=el.querySelector('.flt');
   d.wms=null;d.subs=[];leg.onerror=()=>leg.removeAttribute('src');leg.onload=()=>leg.style.visibility='visible';
   const make=()=>{
@@ -212,7 +272,7 @@ function addLayer(d){
   cb.onchange=()=>{el.classList.toggle('on',cb.checked);if(!d.wms) return;cb.checked?d.wms.addTo(map):map.removeLayer(d.wms);renderLegend()};
   sel.onchange=make;
   rng.oninput=()=>d.wms&&d.wms.setOpacity(+rng.value);
-  caps(d.url).then(list=>{
+  d.klaar=caps(d.url).then(list=>{
     if(d.only) list=d.only.map(n=>list.find(s=>s.name===n)).filter(Boolean);
     if(d.match) list=list.filter(s=>d.match.test(s.name+' '+s.title)&&!(d.skip&&d.skip.test(s.name+' '+s.title)));
     if(d.titels) list=list.filter(x=>!d.only||d.titels[x.name]).map(x=>d.titels[x.name]?{...x,title:d.titels[x.name]}:x);
@@ -233,14 +293,14 @@ document.getElementById('eigen').onsubmit=e=>{
   e.preventDefault();
   const u=document.getElementById('wmsurl').value.trim().split('?')[0];
   if(!/^https:\/\//.test(u)) return;
-  const d={id:'x'+LAYERS.length,name:document.getElementById('wmsnaam').value.trim()||u.replace(/^https:\/\//,''),grp:'Eigen',url:u,op:.6,on:true};
+  const d={id:'x'+LAYERS.length,groep:'meer',name:document.getElementById('wmsnaam').value.trim()||u.replace(/^https:\/\//,''),grp:'Eigen',url:u,op:.6,on:true};
   LAYERS.push(d);addLayer(d);e.target.reset();
 };
 
 // Klik: GetFeatureInfo op alle actieve lagen
 map.on('click',async ev=>{
   if(window.KT?.drawing||window.KT?.kiezen) return;
-  const info=document.getElementById('info');
+  const info=document.getElementById('info');window.KT?.toonPaneel?.();
   const act=LAYERS.filter(d=>d.wms&&map.hasLayer(d.wms));
   if(!act.length){info.innerHTML='<p class="s">Zet eerst een of meer lagen aan.</p>';return}
   info.innerHTML='<p class="s">Bezig met opvragen...</p>';
@@ -258,7 +318,7 @@ map.on('click',async ev=>{
     return `<table><tr><th colspan="2">${esc(kop)}</th></tr>${rows.join('')||`<tr><td colspan="2">${err?'Kon niet opvragen':'Geen gegevens op dit punt'}</td></tr>`}${ux}</table>`;
   }).join('')+`<p class="s">Punt: ${ev.latlng.lat.toFixed(5)}, ${ev.latlng.lng.toFixed(5)}</p>`;
   kansen(ev.latlng,sz,sw,ne,pt);
-  L.popup().setLatLng(ev.latlng).setContent('Zie rechts wat de lagen hier zeggen').openOn(map);
+  L.popup().setLatLng(ev.latlng).setContent(matchMedia('(max-width:1000px)').matches?'Zie het paneel onderin':'Zie rechts wat de lagen hier zeggen').openOn(map);
 });
 
 // Kansenanalyse: alle ecosysteemdiensten op het klikpunt
@@ -327,14 +387,15 @@ try{if(!localStorage.getItem('kt-hulp')){hulp.showModal();localStorage.setItem('
   document.getElementById('scrhoek').onclick=e=>{const zicht=hoeken[0]&&map.hasLayer(hoeken[0]);hoeken.forEach(m=>zicht?m.remove():m.addTo(map));e.target.textContent=zicht?'Toon hoekpunten':'Verberg hoekpunten'};
   document.getElementById('scrweg').onclick=()=>{ov&&ov.remove();ov=null;hoeken.forEach(m=>m.remove());hoeken=[];if(url) URL.revokeObjectURL(url);url=null;ctl.hidden=true};
 }
-window.KT=Object.assign(window.KT||{},{LAYERS,INFO,DUID,KANS,map,esc,legUrl,renderLegend});
+window.KT=Object.assign(window.KT||{},{LAYERS,INFO,DUID,KANS,map,esc,legUrl,renderLegend,HASH});
 }
 </script>
 <script src="lib/proj4.js"></script>
-<script src="extra.js?v=7"></script><script src="visie.js?v=2"></script>
+<script src="extra.js?v=7"></script><script src="visie.js?v=3"></script>
 <script src="bedrijf.js?v=2"></script>
 <script src="sim.js?v=3"></script>
 <script src="analyse.js?v=5"></script>
 <script src="schippers.js?v=2"></script>
+<script src="ui.js?v=1"></script>
 </body>
 </html>

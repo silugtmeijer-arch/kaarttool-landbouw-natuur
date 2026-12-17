@@ -178,6 +178,7 @@ function toon(t){
   if(t==='visie'&&!geladen){geladen=true;laad()}
   if(t==='kaart'&&window.KT?.map) setTimeout(()=>window.KT.map.invalidateSize(),50);
   try{history.replaceState(null,'',t==='visie'?'#visie':location.pathname+location.search)}catch(e){}
+  if(t==='kaart') window.KT?.schrijfHash?.();
 }
 tabs.onclick=e=>{const b=e.target.closest('[data-t]');if(b) toon(b.dataset.t)};
 if(location.hash==='#visie') toon('visie');
