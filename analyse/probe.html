@@ -9,7 +9,7 @@ L.tileLayer('https://service.pdok.nl/hwh/luchtfotorgb/wmts/v1_0/Actueel_orthoHR/
 if(H.get('ov')){(async()=>{for(const ov of H.get('ov').split('~')){let [u,l,st]=ov.split('|');let lg='';
  try{const x=new DOMParser().parseFromString(await (await fetch(u+'?service=WMS&request=GetCapabilities')).text(),'text/xml');const ls=[...x.getElementsByTagName('Layer')];const nm=e=>[...e.children].find(c=>c.localName==='Name')?.textContent;
   if(!l)l=ls.map(nm).filter(Boolean)[0];const le=ls.find(e=>nm(e)===l);const sty=le?[...le.children].filter(c=>c.localName==='Style'):[];const sel=(st&&sty.find(s=>[...s.children].find(c=>c.localName==='Name')?.textContent===st))||sty[0];const o=sel&&sel.getElementsByTagName('OnlineResource')[0];if(o)lg=o.getAttribute('xlink:href')||o.getAttributeNS('http://www.w3.org/1999/xlink','href')}catch(e){}
- if(!lg)lg=u+'?service=WMS&version=1.3.0&request=GetLegendGraphic&format=image/png&layer='+encodeURIComponent(l);
+ if(!lg||H.get('lg')==='std')lg=u+'?service=WMS&version=1.3.0&request=GetLegendGraphic&format=image/png&layer='+encodeURIComponent(l);
  L.tileLayer.wms(u,{layers:l,styles:st||'',format:'image/png',transparent:true,version:'1.3.0',opacity:+(H.get('op')||.65),maxZoom:19}).addTo(map);
  document.getElementById('leg').insertAdjacentHTML('beforeend',`<img src="${lg}${H.get('lo')?'&legend_options='+H.get('lo'):''}">`)}})()}
 document.getElementById('leg').insertAdjacentHTML('afterbegin','<h3>'+(H.get('t')||'')+'</h3>');
