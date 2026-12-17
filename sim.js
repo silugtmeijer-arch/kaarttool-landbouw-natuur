@@ -81,19 +81,32 @@ async function ligging(p){
   if(cache[p.id]) return cache[p.id];
   const ll=punt(p.geometry);
   const q=(l)=>l?gfi(l.url,l.naam,ll):Promise.resolve(null);
-  const prov=ll.lat>52.25&&ll.lat<52.75&&ll.lng>5.1&&ll.lng<6.0?'flv':ll.lat>52.95&&ll.lat<53.56&&ll.lng>6.18&&ll.lng<7.25?'gro':ll.lat>52.75&&ll.lat<53.5&&ll.lng>5.3&&ll.lng<6.45?'fry':null;
-  const BRON={flv:{akker:/zoekgebied_akkerland/i,grasland:/zoekgebied_grasland/i,dooradering:/zoekgebied_dooradering/i,ambitie:/^gn_imna_natuur_ambitie$/i},
+  // Provincie via PDOK (bestuurlijke gebieden) op een punt binnen het perceel
+  const pv=KT.provincie?await KT.provincie(ll):{id:null,naam:null},prov=pv.id;
+  const pd=prov&&KT.LAYERS.find(x=>x.id===prov);
+  if(pd?.klaar) try{await pd.klaar}catch(e){}
+  // Vaste namen voor Flevoland, Groningen en Fryslân (live gecontroleerd); andere provincies op naam en titel van de kaart
+  const VAST={flv:{akker:/zoekgebied_akkerland/i,grasland:/zoekgebied_grasland/i,dooradering:/zoekgebied_dooradering/i,ambitie:/^gn_imna_natuur_ambitie$/i},
     gro:{akker:/^Natuurbeheerplan2026ZoekgebiedAgrarisch-A12/,grasland:/^Natuurbeheerplan2026ZoekgebiedAgrarisch-A11/,dooradering:/^Natuurbeheerplan2026ZoekgebiedAgrarisch-A15/,ambitie:/^Natuurbeheerplan2026BeheergebiedAmbitie$/},
-    fry:{ambitie:/BeheergebiedAmbitie/,agrarisch:/AgrarischZoekGebied/}}[prov]||{};
+    fry:{ambitie:/BeheergebiedAmbitie/,agrarisch:/AgrarischZoekGebied/}};
+  const AGR=/zoek.?gebied.?agrar|agrarisch.?zoek|agrarisch natuurbeheer|\bagz\b|anlb.?(openstelling|zoek|leefgebied)|leefgebied/i;
+  const subVan=re=>{if(!pd?.subs?.length) return null;const i=KT.kiesSub?KT.kiesSub(pd.subs,re):pd.subs.findIndex(s=>re.test(s.name));return i>=0?{url:pd.url,naam:pd.subs[i].name}:null};
+  const BRON=prov&&VAST[prov]?Object.fromEntries(Object.entries(VAST[prov]).map(([k,re])=>[k,laagVan(prov,re)])):prov?{
+    ambitie:subVan(/ambitie/i),
+    akker:subVan(new RegExp('(?=.*('+AGR.source+'))(?=.*(A12|akker))','i')),
+    grasland:subVan(new RegExp('(?=.*('+AGR.source+'))(?=.*(A11|grasland))','i')),
+    dooradering:subVan(new RegExp('(?=.*('+AGR.source+'))(?=.*(A15|dooradering))','i')),
+    agrarisch:subVan(AGR)}:{};
+  if(BRON.akker||BRON.grasland||BRON.dooradering) delete BRON.agrarisch;
   const nnnL=laagVan('nnn'),n2kL=laagVan('n2k');
   const rond=[[300,0],[-300,0],[0,300],[0,-300]].map(([dx,dy])=>{const c=map.options.crs.project(ll);return map.options.crs.unproject(L.point(c.x+dx,c.y+dy))});
-  const pl=k=>BRON[k]?q(laagVan(prov,BRON[k])):Promise.resolve(null);
+  const pl=k=>BRON[k]?q(BRON[k]):Promise.resolve(null);
   const [akker,gras,door,agr,ambitie,nnn,n2k,...nnnRond]=await Promise.all([pl('akker'),pl('grasland'),pl('dooradering'),pl('agrarisch'),pl('ambitie'),
     q(nnnL),q(n2kL),...rond.map(r=>nnnL?gfi(nnnL.url,nnnL.naam,r):Promise.resolve(null))]);
-  // Fryslân kent één agrarisch zoekgebied: geldt dan voor alle leefgebieden
-  const zg=prov==='fry'?(agr===null?null:{akker:agr,grasland:agr,dooradering:agr}):([akker,gras,door].some(v=>v!==null)?{akker,grasland:gras,dooradering:door}:null);
-  const PROV={flv:'Flevoland',gro:'Groningen',fry:'Fryslân'};
-  return cache[p.id]={zg,ambitie,nnn,n2k,nnnNabij:nnnRond.some(Boolean),prov:PROV[prov]||null,ll};
+  // Eén agrarisch zoekgebied (zoals Fryslân): geldt dan voor alle leefgebieden
+  const zg=BRON.agrarisch?(agr===null?null:{akker:agr,grasland:agr,dooradering:agr}):([akker,gras,door].some(v=>v!==null)?{akker,grasland:gras,dooradering:door}:null);
+  const bronnen=Object.fromEntries(Object.entries(BRON).filter(([,v])=>v).map(([k,v])=>[k,v.naam]));
+  return cache[p.id]={zg,ambitie,nnn,n2k,nnnNabij:nnnRond.some(Boolean),prov:pv.naam||null,provId:prov,bronnen,ll};
 }
 
 // Toets per perceel. Kleur: g (past), o (kan, met voorwaarden), r (niet via deze route), n (onbekend).

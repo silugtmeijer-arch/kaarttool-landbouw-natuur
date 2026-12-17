@@ -110,3 +110,12 @@ const rechts=$('rechts');
 KT.toonPaneel=()=>{if(mobiel()){rechts.classList.add('paneel');rechts.scrollTop=0}};
 $('sluitpaneel').onclick=()=>{rechts.classList.remove('paneel');map.closePopup()};
 }
+// TIJDELIJK: diagnose (?probe) voor de review, wordt weer verwijderd
+if(/probe/.test(location.search)) Promise.allSettled(LAYERS.map(d=>d.klaar)).then(async()=>{
+  const PT=[['Flevoland',52.53,5.62],['Kampen OV',52.57,5.95],['Harderwijk GLD',52.33,5.66],['Leusden UT',52.12,5.42],['Schagen NH',52.79,4.85],['Gouda ZH',51.99,4.66],['Zeeland',51.50,3.80],['Fryslan',53.10,5.80],['Groningen',53.30,6.70],['Drenthe',52.85,6.60]];
+  const o=[];
+  for(const [n,la,lo] of PT){const d=0.0015;const g={type:'Polygon',coordinates:[[[lo-d,la-d],[lo+d,la-d],[lo+d,la+d],[lo-d,la+d],[lo-d,la-d]]]};
+    try{const l=await KT.simulatie.ligging({id:'probe'+n,geometry:g});o.push(`${n}: prov=${l.prov} zg=${JSON.stringify(l.zg)} amb=${l.ambitie} nnn=${l.nnn} bronnen=${JSON.stringify(l.bronnen)}`)}catch(e){o.push(n+': FOUT '+e.message)}}
+  PROV.forEach(([id,n])=>{const d=laag(id);o.push(`${n}: ${d.subs.length} subs; amb-index ${ambitieIdx(d.subs)} = ${d.subs[ambitieIdx(d.subs)]?.title||'-'}; cur=${d.cur?.title}`)});
+  const pre=document.createElement('pre');pre.id='probe';pre.style.cssText='white-space:pre-wrap;font-size:11px';pre.textContent='PROBE\n'+o.join('\n');$('info').prepend(pre);
+});
