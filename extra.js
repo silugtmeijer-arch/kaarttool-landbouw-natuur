@@ -180,7 +180,7 @@ async function maakVerslag(ll){
   // Titel
   B.push(new Paragraph({text:'Gebiedsanalyse '+naam,heading:HeadingLevel.TITLE}),
     P(`Kaartlagen en Topotijdreis · ${plaats?plaats+' · ':''}ca. ${nl(m.ha,1)} ha · ${datum}`,{color:'555555'}),
-    P('Automatisch gemaakt met de kaarttool landbouw en natuur (prototype). Controleer de conclusies en vul de duiding aan.',{italics:true,color:'555555'}));
+    P('Automatisch gemaakt met Natuurondernemer NL (NNL, prototype). Controleer de conclusies en vul de duiding aan.',{italics:true,color:'555555'}));
   // 1. Samenvatting
   B.push(Hd('1. Samenvatting'));
   const sam=[`Het gebied is ongeveer ${nl(m.ha,1)} ha groot (omtrek ${nl(m.km,2)} km)${plaats?` en ligt bij ${plaats}`:''}.`];
@@ -198,7 +198,7 @@ async function maakVerslag(ll){
   setSt('Kaarten maken...');
   B.push(Hd('2. Gebied en werkwijze'));
   await kaartBlok(null,'Luchtfoto (PDOK, actueel) met het gebied in roze. Schaalbalk linksonder.');
-  B.push(P(`Het gebied is in de kaarttool aangewezen met ${ll.length} hoekpunten. Voor elke kaartlaag zijn ${mp.length} punten in een regelmatig raster binnen het gebied bevraagd (GetFeatureInfo). De tabellen hieronder vatten samen wat de lagen op die punten zeggen. Kleine afwijkingen tussen de punten kunnen gemist zijn.`));
+  B.push(P(`Het gebied is in Natuurondernemer NL aangewezen met ${ll.length} hoekpunten. Voor elke kaartlaag zijn ${mp.length} punten in een regelmatig raster binnen het gebied bevraagd (GetFeatureInfo). De tabellen hieronder vatten samen wat de lagen op die punten zeggen. Kleine afwijkingen tussen de punten kunnen gemist zijn.`));
 
   // 3. Per kaartlaag
   B.push(Hd('3. Analyse per kaartlaag'));
@@ -209,7 +209,7 @@ async function maakVerslag(ll){
     await kaartBlok({url:d.url,layer:d.cur.name},`${d.name}${d.subs.length>1?' ('+(INFO[d.cur.name]?.[0]||d.cur.title)+')':''}, over de luchtfoto.`);
     const lg=await legenda(KT.legUrl(d));
     if(lg&&lg.h<=1400){const w=Math.min(lg.w,420),h=Math.round(lg.h*w/lg.w);B.push(P('Legenda',{bold:true}),img(lg.data,w,Math.min(h,700)))}
-    else B.push(P('Legenda: te groot voor dit verslag; bekijk hem in de kaarttool.',{italics:true}));
+    else B.push(P('Legenda: te groot voor dit verslag; bekijk hem in Natuurondernemer NL.',{italics:true}));
     if(d.uitleg||INFO[d.cur.name])B.push(PB('Wat is dit?',INFO[d.cur.name]?.[1]||d.uitleg));
     if(u){B.push(PB('Wat zie je?',u.s.hit?`Op ${u.s.hit} van de ${u.s.n} meetpunten geeft deze laag gegevens.`:'Op geen van de meetpunten geeft deze laag gegevens.'));
       if(u.s.rows.length)B.push(tabel(u.s.rows.map(r=>[r[0],r[1]]),['Kenmerk','Op de meetpunten']));}
@@ -258,7 +258,7 @@ async function maakVerslag(ll){
    `Beperkingen: de analyse gebruikt ${mp.length} meetpunten; RIVM-lagen zijn landelijke modelkaarten; de stikstofkaart is oud (voor actuele cijfers: AERIUS). Eigendom, natuurbeheertypen en ANLb-gebieden zitten niet in deze lagen. De tekst is automatisch samengesteld en vraagt om eigen duiding.`].forEach(t=>B.push(bullet(t)));
 
   setSt('Word-bestand maken...');
-  const doc=new Document({creator:'Kaarttool landbouw en natuur',title:'Gebiedsanalyse '+naam,styles:{default:{document:{run:{font:'Calibri',size:22}}}},sections:[{children:B}]});
+  const doc=new Document({creator:'Natuurondernemer NL (NNL)',title:'Gebiedsanalyse '+naam,styles:{default:{document:{run:{font:'Calibri',size:22}}}},sections:[{children:B}]});
   const blob=await Packer.toBlob(doc);
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`Gebiedsanalyse_${naam.replace(/[^\w-]+/g,'_')}.docx`;document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),60000);
