@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Friesland: boerderijen bij Natura 2000-zones</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#fff;--ink:#14161a;--muted:#5b6168;--line:#e2e4e6;--acc:#2f6b3a;--n2k:#2e7d32;--zone:#e0a100;--erf:#b3261e}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg);display:grid;grid-template-columns:460px 1fr;height:100vh}
+aside{overflow:auto;border-right:1px solid var(--line);padding:16px}
+h1{font-size:19px;margin:0 0 4px}
+h2{font-size:13px;margin:16px 0 6px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+p.s,li.s{color:var(--muted);font-size:13px}
+p.s{margin:0 0 10px}
+#map{height:100%}
+button{font:inherit;padding:7px 12px;border:0;border-radius:6px;background:var(--acc);color:#fff;cursor:pointer}
+button[disabled]{opacity:.5;cursor:default}
+button.sec{background:#eef1ee;color:var(--ink)}
+.areas{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;font-size:13px;margin-bottom:8px}
+.areas label{display:flex;gap:6px;align-items:center}
+.filters label{display:flex;gap:6px;align-items:center;font-size:13px;margin:3px 0}
+#status{font-size:13px;color:var(--muted);min-height:1.4em;margin:8px 0}
+#sum{font-size:13px;margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{text-align:left;background:#f3f5f3;padding:4px;position:sticky;top:0}
+td{padding:3px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+td select{font-size:12px;max-width:100%}
+tr:hover td{background:#fafbfa;cursor:pointer}
+.tag{display:inline-block;padding:0 5px;border-radius:4px;font-size:11px;color:#fff}
+.t-in{background:var(--n2k)}.t-zone{background:var(--zone)}.t-nabij{background:#78808a}
+.leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:6px 0}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:4px;vertical-align:-2px}
+details{font-size:13px;margin:6px 0}
+details p,details li{color:var(--muted)}
+@media(max-width:900px){body{grid-template-columns:1fr;grid-template-rows:50vh 1fr}#map{order:-1}aside{border:0}}
+</style>
+</head>
+<body>
+<aside>
+  <h1>Friesland: boerderijen bij Natura 2000</h1>
+  <p class="s">Zoekt erven (boerderij-kandidaten) bij de Friese Natura 2000-gebieden waar het kabinet een zone van 500 meter voorstelt met regels voor extensieve landbouw. <a href="index.html">Terug naar de kaarttool</a></p>
+
+  <h2>1. Gebieden</h2>
+  <div class="areas" id="areas"></div>
+  <div class="filters">
+    <label>Zoek erven tot <input type="number" id="radius" value="1500" min="500" max="3000" step="250" style="width:70px"> m van het gebied</label>
+    <label>Grond telt mee binnen <input type="number" id="landR" value="1000" min="300" max="3000" step="100" style="width:70px"> m van het erf</label>
+  </div>
+  <button id="run">Analyse starten</button> <button id="csv" class="sec" disabled>Download CSV</button>
+  <div id="status"></div>
+
+  <h2>2. Filter</h2>
+  <div class="filters">
+    <label><input type="checkbox" id="fN2k" checked> Mogelijk grond in Natura 2000 (landbouwpercelen in het gebied, dicht bij het erf)</label>
+    <label><input type="checkbox" id="fZone" checked> of mogelijk grond in de 500 m-zone (extensief volgens kabinetsvoorstel)</label>
+    <label><input type="checkbox" id="f80"> Alleen erven met netaansluiting 3x80A (zelf invullen, zie uitleg)</label>
+  </div>
+  <div class="leg"><span><i style="background:var(--n2k)"></i>Natura 2000</span><span><i style="background:var(--zone)"></i>Zone 500 m</span><span><i style="background:#9ccc65"></i>Landbouwperceel in N2000</span><span><i style="background:#ffd54f"></i>Landbouwperceel in zone</span><span><i style="background:var(--erf);border-radius:50%"></i>Erf</span></div>
+  <div id="sum"></div>
+  <div style="max-height:46vh;overflow:auto"><table id="tbl"></table></div>
+
+  <h2>Uitleg en beperkingen</h2>
+  <details open><summary>Zones (kabinetsvoorstel)</summary>
+    <p>Volgens de voorlopige lijst bij het kabinetsplan "Weer ruimte voor boer, natuur en bouw" (juni 2026) krijgen alle 11 Friese stikstofgevoelige Natura 2000-gebieden een zone van 500 m. Daar komen regels voor extensievere landbouw (veebezetting, mest, gewasbescherming). De Rijksregels worden in januari 2027 vastgesteld en gaan uiterlijk 1 januari 2035 in. De lijst en de zonebreedte kunnen nog veranderen.</p>
+  </details>
+  <details><summary>Hoe een erf wordt gevonden</summary>
+    <ul>
+      <li class="s">Er is geen open register dat boerderijen aan percelen koppelt. De BRP-gewaspercelen zijn bewust anoniem.</li>
+      <li class="s">Een erf is hier een cluster van grote BAG-panden zonder verblijfsobject (stallen, schuren; vanaf 250 m²), met minstens 2 ha gras- of bouwland binnen 400 m. Het adres is het dichtstbijzijnde woonadres binnen 150 m.</li>
+      <li class="s">"Mogelijk grond in Natura 2000" betekent: er liggen landbouwpercelen in het gebied binnen de ingestelde afstand van het erf. Of die grond van dit bedrijf is, weet je pas na navraag.</li>
+    </ul>
+  </details>
+  <details><summary>Netaansluiting 3x80A</summary>
+    <p>De aansluitwaarde per adres is geen open data. Liander publiceert alleen totalen per postcodegebied van minimaal 10 aansluitingen, en sinds 2025 zonder aansluittype. Vul de aansluiting daarom per erf in, bijvoorbeeld na contact met de ondernemer of met diens toestemming via de netbeheerder. Je invoer blijft alleen in deze browser bewaard.</p>
+  </details>
+  <p class="s">Bronnen: PDOK (RVO Natura 2000, BRP gewaspercelen 2025, Kadaster BAG). Kabinetsvoorstel: Tweede Kamer, bijlage zonering 2026.</p>
+</aside>
+<div id="map"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/proj4@2.11.0/dist/proj4.js"></script>
+<script src="https://unpkg.com/jsts@2.12.1/dist/jsts.min.js"></script>
+<script>
+{
+const AREAS=['Alde Feanen','Bakkeveense Duinen','Duinen Ameland','Duinen Schiermonnikoog','Duinen Terschelling','Duinen Vlieland','Groote Wielen','Oudegaasterbrekken','Rottige Meenthe','Van Oordt','Wijnjeterper Schar'];
+const ZONE=500, BARN_MIN=250, CLUSTER=80, AGRI_R=400, AGRI_MIN=20000, ADDR_R=150;
+const P='https://service.pdok.nl/';
+const RD='+proj=sterea +lat_0=52.15616055555555 +lon_0=5.38763888888889 +k=0.9999079 +x_0=155000 +y_0=463000 +ellps=bessel +towgs84=565.417,50.3319,465.552,-0.398957,0.343988,-1.8774,4.0725 +units=m +no_defs';
+const toLL=([x,y])=>{const [lon,lat]=proj4(RD,'WGS84',[x,y]);return [lat,lon]};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const reader=new jsts.io.GeoJSONReader(), writer=new jsts.io.GeoJSONWriter(), gf=new jsts.geom.GeometryFactory();
+const ptG=(x,y)=>gf.createPoint(new jsts.geom.Coordinate(x,y));
+
+// Kaart
+const map=L.map('map').setView([53.05,5.85],9);
+L.tileLayer(P+'brt/achtergrondkaart/wmts/v2_0/grijs/EPSG:3857/{z}/{x}/{y}.png',{maxZoom:19,attribution:'Kadaster / PDOK'}).addTo(map);
+L.control.scale({imperial:false}).addTo(map);
+const gN2k=L.layerGroup().addTo(map), gZone=L.layerGroup().addTo(map), gParc=L.layerGroup().addTo(map), gErf=L.layerGroup().addTo(map);
+const ren=L.canvas();
+
+// Gebiedskeuze
+$('areas').innerHTML=AREAS.map((a,i)=>`<label><input type="checkbox" value="${i}" checked> ${esc(a)}</label>`).join('');
+
+// Geometrie-hulp
+function geoToLL(geom){ // GeoJSON (RD) -> Leaflet latlngs
+  const ring=r=>r.map(toLL);
+  if(geom.type==='Polygon') return geom.coordinates.map(ring);
+  if(geom.type==='MultiPolygon') return geom.coordinates.map(p=>p.map(ring));
+  return [];
+}
+function polys(geom){return geom.type==='Polygon'?[geom.coordinates]:geom.type==='MultiPolygon'?geom.coordinates:[]}
+function bboxOf(geom){let a=[1e9,1e9,-1e9,-1e9];polys(geom).forEach(p=>p[0].forEach(([x,y])=>{a[0]=Math.min(a[0],x);a[1]=Math.min(a[1],y);a[2]=Math.max(a[2],x);a[3]=Math.max(a[3],y)}));return a}
+function inRing(x,y,r){let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const [xi,yi]=r[i],[xj,yj]=r[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c}
+function makeContains(geom){ // snelle punt-in-polygoon met bbox per deelvlak
+  const parts=polys(geom).map(p=>({p,b:bboxOf({type:'Polygon',coordinates:p})}));
+  return (x,y)=>parts.some(({p,b})=>x>=b[0]&&x<=b[2]&&y>=b[1]&&y<=b[3]&&inRing(x,y,p[0])&&!p.slice(1).some(h=>inRing(x,y,h)));
+}
+function centroid(geom){const g=reader.read(geom);const c=g.getCentroid();return [c.getX(),c.getY(),g.getArea()]}
+
+// WFS met paginering
+async function wfs(service,type,{bbox,filter,max=20000}){
+  const out=[];const page=1000;
+  for(let start=0;start<max;start+=page){
+    const q=new URLSearchParams({service:'WFS',version:'2.0.0',request:'GetFeature',typeNames:type,outputFormat:'application/json',count:page,startIndex:start,srsName:'urn:ogc:def:crs:EPSG::28992'});
+    if(filter) q.set('filter',filter); else if(bbox) q.set('bbox',bbox.join(',')+',urn:ogc:def:crs:EPSG::28992');
+    const r=await fetch(P+service+'?'+q);
+    if(!r.ok) throw new Error(type+': HTTP '+r.status);
+    const j=await r.json();const f=j.features||[];out.push(...f);
+    if(f.length<page) break;
+  }
+  return out;
+}
+const fesBox=b=>`<fes:BBOX><fes:ValueReference>geom</fes:ValueReference><gml:Envelope srsName="urn:ogc:def:crs:EPSG::28992"><gml:lowerCorner>${b[0]} ${b[1]}</gml:lowerCorner><gml:upperCorner>${b[2]} ${b[3]}</gml:upperCorner></gml:Envelope></fes:BBOX>`;
+const fes=inner=>`<fes:Filter xmlns:fes="http://www.opengis.net/fes/2.0" xmlns:gml="http://www.opengis.net/gml/3.2">${inner}</fes:Filter>`;
+const eq=(p,v)=>`<fes:PropertyIsEqualTo><fes:ValueReference>${p}</fes:ValueReference><fes:Literal>${v}</fes:Literal></fes:PropertyIsEqualTo>`;
+
+// Grid-index voor punten
+function grid(items,cell){const m=new Map();items.forEach(it=>{const k=Math.floor(it.x/cell)+','+Math.floor(it.y/cell);(m.get(k)||m.set(k,[]).get(k)).push(it)});
+  return (x,y,r)=>{const res=[];const n=Math.ceil(r/cell),cx=Math.floor(x/cell),cy=Math.floor(y/cell);for(let i=-n;i<=n;i++)for(let j=-n;j<=n;j++){(m.get((cx+i)+','+(cy+j))||[]).forEach(it=>{if(Math.hypot(it.x-x,it.y-y)<=r)res.push(it)})}return res}}
+
+// Netaansluiting-invoer (alleen lokaal)
+const NET_KEY='kaarttool-net';
+const net=JSON.parse(localStorage.getItem(NET_KEY)||'{}');
+const NET_OPTS=[['','onbekend'],['kv','kleiner dan 3x80A'],['3x80','3x80A'],['gv','grootverbruik (>3x80A)']];
+
+let ERVEN=[];
+const status=t=>$('status').textContent=t;
+
+async function analyse(){
+  const sel=[...document.querySelectorAll('#areas input:checked')].map(i=>AREAS[+i.value]);
+  if(!sel.length){status('Kies minstens één gebied.');return}
+  const R=+$('radius').value||1500, LR=+$('landR').value||1000;
+  $('run').disabled=true;$('csv').disabled=true;[gN2k,gZone,gParc,gErf].forEach(g=>g.clearLayers());ERVEN=[];render();
+  try{
+    status('Natura 2000-gebieden ophalen...');
+    const like=n=>`<fes:PropertyIsLike wildCard="*" singleChar="." escapeChar="!"><fes:ValueReference>naamN2K</fes:ValueReference><fes:Literal>*${n}*</fes:Literal></fes:PropertyIsLike>`;
+    const all=await wfs('rvo/natura2000/wfs/v1_0','natura2000:natura2000',{filter:fes(sel.length>1?`<fes:Or>${sel.map(like).join('')}</fes:Or>`:like(sel[0]))});
+    const seen=new Set();const erfAll=[];let parcN=0,parcZ=0,haN=0,haZ=0;
+    for(const name of sel){
+      const feats=all.filter(f=>(f.properties.naamN2K||'').toLowerCase().includes(name.toLowerCase()));
+      if(!feats.length){status('Niet gevonden: '+name);continue}
+      status(name+': zone berekenen...');
+      let g=feats.map(f=>reader.read(f.geometry)).reduce((a,b)=>a.union(b));
+      g=jsts.simplify.TopologyPreservingSimplifier.simplify(g,2);
+      const zoneG=g.buffer(ZONE,8);
+      const n2kJ=writer.write(g), zoneJ=writer.write(zoneG);
+      const inN2k=makeContains(n2kJ), inZone=makeContains(zoneJ);
+      L.polygon(geoToLL(zoneJ),{color:'#e0a100',weight:1,fillOpacity:.12,renderer:ren}).bindTooltip(name+' + 500 m zone').addTo(gZone);
+      L.polygon(geoToLL(n2kJ),{color:'#2e7d32',weight:1,fillOpacity:.25,renderer:ren}).bindTooltip(name).addTo(gN2k);
+      const bb=bboxOf(n2kJ), big=[bb[0]-R-LR,bb[1]-R-LR,bb[2]+R+LR,bb[3]+R+LR].map(Math.round);
+
+      status(name+': landbouwpercelen (BRP 2025) ophalen...');
+      const brp=await wfs('rvo/gewaspercelen/wfs/v1_0','gewaspercelen:BrpGewas',{filter:fes(`<fes:And>${fesBox(big)}<fes:Or>${eq('category','Grasland')}${eq('category','Bouwland')}</fes:Or></fes:And>`)});
+      const parcels=brp.map(f=>{const [x,y,a]=centroid(f.geometry);const c=inN2k(x,y)?'n2k':inZone(x,y)?'zone':'';return {x,y,a,c,gewas:f.properties.gewas,geom:f.geometry,id:f.id}});
+      parcels.forEach(p=>{if(!p.c||seen.has(p.id))return;seen.add(p.id);
+        if(p.c==='n2k'){parcN++;haN+=p.a}else{parcZ++;haZ+=p.a}
+        L.polygon(geoToLL(p.geom),{color:p.c==='n2k'?'#558b2f':'#c49000',weight:.5,fillColor:p.c==='n2k'?'#9ccc65':'#ffd54f',fillOpacity:.6,renderer:ren}).bindTooltip(`${esc(p.gewas)}, ${(p.a/1e4).toFixed(1)} ha`).addTo(gParc)});
+      const pIdx=grid(parcels,500);
+
+      status(name+': stallen en schuren (BAG) ophalen...');
+      const sb=[bb[0]-R,bb[1]-R,bb[2]+R,bb[3]+R].map(Math.round);
+      const panden=await wfs('lv/bag/wfs/v2_0','bag:pand',{filter:fes(`<fes:And>${fesBox(sb)}${eq('aantal_verblijfsobjecten','0')}</fes:And>`),max:40000});
+      const barns=panden.map(f=>{const [x,y,a]=centroid(f.geometry);return {x,y,a}}).filter(b=>b.a>=BARN_MIN);
+      // clusteren tot erven
+      const bIdx=grid(barns,CLUSTER);const lab=new Map();let k=0;
+      barns.forEach(b=>{if(lab.has(b))return;const st=[b];lab.set(b,k);while(st.length){const c=st.pop();bIdx(c.x,c.y,CLUSTER).forEach(n=>{if(!lab.has(n)){lab.set(n,k);st.push(n)}})}k++});
+      const cl=new Map();barns.forEach(b=>{const i=lab.get(b);(cl.get(i)||cl.set(i,[]).get(i)).push(b)});
+      for(const bs of cl.values()){
+        const A=bs.reduce((s,b)=>s+b.a,0),x=bs.reduce((s,b)=>s+b.x*b.a,0)/A,y=bs.reduce((s,b)=>s+b.y*b.a,0)/A;
+        const agri=pIdx(x,y,AGRI_R).reduce((s,p)=>s+p.a,0);
+        if(agri<AGRI_MIN) continue;
+        const d=inN2k(x,y)?0:g.distance(ptG(x,y));
+        if(d>R) continue;
+        const near=pIdx(x,y,LR);
+        const hN=near.filter(p=>p.c==='n2k').reduce((s,p)=>s+p.a,0)/1e4, hZ=near.filter(p=>p.c==='zone').reduce((s,p)=>s+p.a,0)/1e4;
+        const id=Math.round(x/10)+'_'+Math.round(y/10);
+        if(erfAll.some(e=>e.id===id)) continue;
+        erfAll.push({id,gebied:name,x,y,d:Math.round(d),lig:d===0?'in N2000':d<=ZONE?'in zone':'nabij',stal:Math.round(A),n:bs.length,hN,hZ,adres:''});
+      }
+      ERVEN=erfAll.slice();render();
+    }
+    status(`Adressen zoeken voor ${erfAll.length} erven...`);
+    let done=0;
+    const q=erfAll.slice();
+    await Promise.all(Array.from({length:6},async()=>{while(q.length){const e=q.shift();
+      try{const v=await wfs('lv/bag/wfs/v2_0','bag:verblijfsobject',{bbox:[e.x-ADDR_R,e.y-ADDR_R,e.x+ADDR_R,e.y+ADDR_R].map(Math.round),max:1000});
+        const w=v.filter(f=>/woonfunctie/.test(f.properties.gebruiksdoel||'')).map(f=>({f,d:Math.hypot(f.geometry.coordinates[0]-e.x,f.geometry.coordinates[1]-e.y)})).sort((a,b)=>a.d-b.d)[0];
+        if(w){const p=w.f.properties;e.adres=`${p.openbare_ruimte} ${p.huisnummer}${p.huisletter||''}${p.toevoeging?'-'+p.toevoeging:''}`;e.postcode=p.postcode;e.plaats=p.woonplaats}
+      }catch(err){}
+      if(++done%20===0){status(`Adressen: ${done} van ${erfAll.length}`);render()}}}));
+    ERVEN=erfAll;render();
+    status(`Klaar. ${erfAll.length} erven gevonden. Landbouwgrond in Natura 2000: ${parcN} percelen (${(haN/1e4).toFixed(0)} ha). In de 500 m-zone: ${parcZ} percelen (${(haZ/1e4).toFixed(0)} ha).`);
+    $('csv').disabled=false;
+  }catch(err){status('Fout: '+err.message+'. Probeer het opnieuw of kies minder gebieden.')}
+  $('run').disabled=false;
+}
+
+function visible(){
+  const fN=$('fN2k').checked,fZ=$('fZone').checked,f80=$('f80').checked;
+  return ERVEN.filter(e=>{
+    const land=(!fN&&!fZ)||(fN&&e.hN>0)||(fZ&&(e.hZ>0||e.lig!=='nabij'));
+    return land&&(!f80||net[e.id]==='3x80');
+  }).sort((a,b)=>(b.hN+b.hZ)-(a.hN+a.hZ));
+}
+function render(){
+  const v=visible();gErf.clearLayers();
+  v.forEach(e=>L.circleMarker(toLL([e.x,e.y]),{radius:6,color:'#fff',weight:1.5,fillColor:'#b3261e',fillOpacity:.9}).bindPopup(`<b>${esc(e.adres||'Erf zonder woonadres')}</b><br>${esc(e.postcode||'')} ${esc(e.plaats||'')}<br>${esc(e.gebied)}: ${esc(e.lig)}${e.d?` (${e.d} m)`:''}<br>Stallen/schuren: ${e.n}, ${e.stal} m²<br>Grond in N2000 binnen bereik: ${e.hN.toFixed(1)} ha<br>Grond in zone binnen bereik: ${e.hZ.toFixed(1)} ha`).addTo(gErf));
+  $('sum').textContent=ERVEN.length?`${v.length} van ${ERVEN.length} erven voldoen aan het filter.`:'';
+  $('tbl').innerHTML=v.length?`<tr><th>Adres</th><th>Gebied</th><th>Ligging</th><th>ha N2000</th><th>ha zone</th><th>Aansluiting</th></tr>`+v.map(e=>`<tr data-id="${e.id}"><td>${esc(e.adres||'-')}<br><span style="color:#5b6168">${esc(e.postcode||'')} ${esc(e.plaats||'')}</span></td><td>${esc(e.gebied)}</td><td><span class="tag ${e.lig==='in N2000'?'t-in':e.lig==='in zone'?'t-zone':'t-nabij'}">${esc(e.lig)}</span></td><td>${e.hN.toFixed(1)}</td><td>${e.hZ.toFixed(1)}</td><td><select data-id="${e.id}" aria-label="Netaansluiting">${NET_OPTS.map(([k,t])=>`<option value="${k}"${(net[e.id]||'')===k?' selected':''}>${t}</option>`).join('')}</select></td></tr>`).join(''):'';
+}
+$('tbl').addEventListener('change',ev=>{const s=ev.target.closest('select');if(!s)return;if(s.value)net[s.dataset.id]=s.value;else delete net[s.dataset.id];localStorage.setItem(NET_KEY,JSON.stringify(net));render()});
+$('tbl').addEventListener('click',ev=>{if(ev.target.closest('select'))return;const tr=ev.target.closest('tr[data-id]');if(!tr)return;const e=ERVEN.find(x=>x.id===tr.dataset.id);if(e)map.setView(toLL([e.x,e.y]),15)});
+['fN2k','fZone','f80'].forEach(id=>$(id).onchange=render);
+$('run').onclick=analyse;
+$('csv').onclick=()=>{
+  const rows=[['adres','postcode','plaats','gebied','ligging','afstand_m','stallen_m2','ha_n2000_binnen_bereik','ha_zone_binnen_bereik','aansluiting','lat','lon']];
+  visible().forEach(e=>{const [lat,lon]=toLL([e.x,e.y]);rows.push([e.adres,e.postcode,e.plaats,e.gebied,e.lig,e.d,e.stal,e.hN.toFixed(1),e.hZ.toFixed(1),(NET_OPTS.find(o=>o[0]===(net[e.id]||''))||[])[1],lat.toFixed(5),lon.toFixed(5)])});
+  const csv='\ufeff'+rows.map(r=>r.map(c=>`"${String(c??'').replace(/"/g,'""')}"`).join(';')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='friesland-erven-n2000.csv';a.click();
+};
+}
+</script>
+</body>
+</html>
