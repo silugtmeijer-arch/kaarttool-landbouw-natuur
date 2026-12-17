@@ -42,7 +42,7 @@ button{font:inherit;padding:8px 12px;border:0;border-radius:6px;background:var(-
 #hulpknop{background:#fff;color:var(--acc);border:1px solid var(--acc);padding:4px 10px;font-size:13px;margin:0 0 12px}
 dialog#hulp{max-width:560px;border:0;border-radius:10px;padding:20px 24px;box-shadow:0 10px 40px rgba(0,0,0,.25);font-size:14px}
 dialog#hulp h2{color:var(--ink);font-size:17px;margin:0 0 8px}dialog#hulp ol{padding-left:20px;margin:8px 0}dialog#hulp li{margin-bottom:6px}dialog::backdrop{background:rgba(0,0,0,.35)}
-#scr .rij{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}#scr button{padding:5px 10px;font-size:13px}#scr button.licht{background:#fff;color:var(--acc);border:1px solid var(--acc)}
+#vsl .rij,#scr .rij{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}#vsl button,#scr button{padding:5px 10px;font-size:13px}#vsl button.licht,#scr button.licht{background:#fff;color:var(--acc);border:1px solid var(--acc)}
 .hoek{background:#fff;border:2px solid var(--acc);border-radius:50%}
 </style>
 </head>
@@ -55,6 +55,14 @@ dialog#hulp h2{color:var(--ink);font-size:17px;margin:0 0 8px}dialog#hulp ol{pad
   <ul id="hits"></ul>
   <h2>Kaartlagen</h2>
   <div id="layers"></div>
+  <h2>Verslag maken (Word)</h2>
+  <div id="vsl">
+    <p class="s">Wijs een gebied aan en krijg een Word-verslag met per kaartlaag een kaart, legenda en wat de laag op meetpunten in het gebied zegt, plus Topotijdreis-kaarten, kansen en een gespreksagenda.</p>
+    <input type="search" id="vnaam" placeholder="Naam van het gebied" style="width:100%;font-size:14px;padding:6px;border:1px solid var(--line);border-radius:6px">
+    <div class="rij"><button type="button" id="vteken">Teken gebied</button><button type="button" class="licht" id="vklaar" hidden>Klaar</button><button type="button" class="licht" id="vbeeld">Neem kaartbeeld</button><button type="button" class="licht" id="vwis">Wis</button></div>
+    <div class="rij"><button type="button" id="vmaak">Maak verslag (Word)</button></div>
+    <p class="s" id="vstat" aria-live="polite" style="margin-top:6px"></p>
+  </div>
   <h2>Screenshot over de kaart leggen</h2>
   <div id="scr">
     <p class="s">Bijvoorbeeld een schermafbeelding uit Google Maps waarin je een gebied hebt aangegeven. Zoom eerst de kaart naar ongeveer hetzelfde gebied. Het plaatje wordt dan over het huidige kaartbeeld gelegd. Sleep de twee hoekpunten om het precies passend te maken. Het plaatje blijft op je eigen computer en wordt nergens geüpload.</p>
@@ -79,6 +87,8 @@ dialog#hulp h2{color:var(--ink);font-size:17px;margin:0 0 8px}dialog#hulp ol{pad
     <li><b>Zet kaartlagen aan.</b> Vink links een laag aan. Bij sommige lagen kies je een onderdeel in het keuzemenu. Met de schuif maak je een laag doorzichtiger. Gewaspercelen verschijnen pas als je ver genoeg inzoomt.</li>
     <li><b>Lees de legenda.</b> Rechts staat bij elke actieve laag wat de kleuren betekenen en waarom de laag ertoe doet.</li>
     <li><b>Klik op een perceel.</b> Rechts zie je wat elke actieve laag over die plek zegt, plus een overzicht van ecosysteemdiensten met kansen. Klik een dienst open voor uitleg en "Toon op kaart".</li>
+    <li><b>Kijk terug in de tijd.</b> Zet de Topotijdreis aan en kies een jaar om te zien hoe het gebied er vroeger uitzag.</li>
+    <li><b>Maak een verslag.</b> Teken onder "Verslag maken" een gebied (klik de hoekpunten, dan "Klaar") en klik op "Maak verslag (Word)". Je krijgt een Word-bestand met kaarten, legenda's, Topotijdreis, kansen en een gespreksagenda. Het maken duurt ongeveer een minuut.</li>
     <li><b>Eigen materiaal toevoegen.</b> Leg een screenshot (bijvoorbeeld uit Google Maps) over de kaart, of plak de link van een kaartdienst (WMS) van bijvoorbeeld je provincie.</li>
   </ol>
   <p class="s">Let op: dit is een prototype. De kaarten komen uit open bronnen (PDOK, RIVM) en zijn deels modelkaarten. Gebruik ze als startpunt, niet als meting op perceelniveau.</p>
@@ -166,7 +176,7 @@ function subName(d){return INFO[d.cur.name]?.[0]||d.cur.title}
 function renderLegend(){
   const box=document.getElementById('legenda');
   const act=LAYERS.filter(d=>d.wms&&map.hasLayer(d.wms));
-  box.innerHTML=act.length?act.map(d=>`<div class="lg"><h3>${esc(d.name)}</h3>${d.subs.length>1?`<p class="sub">${esc(subName(d))}</p>`:''}${INFO[d.cur.name]?`<p>${esc(INFO[d.cur.name][1])}</p>`:(d.uitleg?`<p>${esc(d.uitleg)}</p>`:'')}<img alt="" src="${esc(legUrl(d))}" onerror="this.remove()"></div>`).join(''):'<p class="s">Zet een kaartlaag aan om de legenda en uitleg te zien.</p>';
+  box.innerHTML=(window.KT?.topoLegend?.()||'')+(act.length?act.map(d=>`<div class="lg"><h3>${esc(d.name)}</h3>${d.subs.length>1?`<p class="sub">${esc(subName(d))}</p>`:''}${INFO[d.cur.name]?`<p>${esc(INFO[d.cur.name][1])}</p>`:(d.uitleg?`<p>${esc(d.uitleg)}</p>`:'')}<img alt="" src="${esc(legUrl(d))}" onerror="this.remove()"></div>`).join(''):(window.KT?.topoLegend?.()?'':'<p class="s">Zet een kaartlaag aan om de legenda en uitleg te zien.</p>'));
 }
 function addLayer(d){
   const el=document.createElement('div');el.className='lay';
@@ -216,6 +226,7 @@ document.getElementById('eigen').onsubmit=e=>{
 
 // Klik: GetFeatureInfo op alle actieve lagen
 map.on('click',async ev=>{
+  if(window.KT?.drawing) return;
   const info=document.getElementById('info');
   const act=LAYERS.filter(d=>d.wms&&map.hasLayer(d.wms));
   if(!act.length){info.innerHTML='<p class="s">Zet eerst een of meer lagen aan.</p>';return}
@@ -303,7 +314,10 @@ try{if(!localStorage.getItem('kt-hulp')){hulp.showModal();localStorage.setItem('
   document.getElementById('scrhoek').onclick=e=>{const zicht=hoeken[0]&&map.hasLayer(hoeken[0]);hoeken.forEach(m=>zicht?m.remove():m.addTo(map));e.target.textContent=zicht?'Toon hoekpunten':'Verberg hoekpunten'};
   document.getElementById('scrweg').onclick=()=>{ov&&ov.remove();ov=null;hoeken.forEach(m=>m.remove());hoeken=[];if(url) URL.revokeObjectURL(url);url=null;ctl.hidden=true};
 }
+window.KT=Object.assign(window.KT||{},{LAYERS,INFO,DUID,KANS,map,esc,legUrl,renderLegend});
 }
 </script>
+<script src="lib/proj4.js"></script>
+<script src="extra.js"></script>
 </body>
 </html>
