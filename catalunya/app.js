@@ -49,7 +49,9 @@ const LAYERS=[
   subs:[S('HY.PhysicalWaters.Waterbodies','Rivieren en waterlopen','Rivieren en beken. Langs de Muga werken Pioneers of Our Time en zo\'n 40 partijen aan oeverherstel en waterkwaliteit.'),S('HY.PhysicalWaters.Wetland','Wetlands','Natte natuur zoals moerassen en lagunes.')]}
 ];
 const KT={LAYERS};window.KT=KT;
-const map=L.map('map').setView([42.306,2.72],13); // Albanyà, Muga-vallei
+const h0=location.hash.slice(1).split(',').map(Number);
+const map=L.map('map').setView(h0.length===3&&h0.every(isFinite)?[h0[0],h0[1]]:[42.306,2.72],h0.length===3?h0[2]:13); // standaard Albanyà, Muga-vallei
+map.on('moveend',()=>{const c=map.getCenter();history.replaceState(null,'','#'+c.lat.toFixed(5)+','+c.lng.toFixed(5)+','+map.getZoom())});
 const tile=l=>L.tileLayer(`https://geoserveis.icgc.cat/servei/catalunya/mapa-base/wmts/${l}/MON3857NW/{z}/{x}/{y}.${l.startsWith('orto')?'jpeg':'png'}`,{maxZoom:19,maxNativeZoom:18,attribution:'Institut Cartogràfic i Geològic de Catalunya'});
 const topo=tile('topografic-gris').addTo(map);
 L.control.layers({'Topografie (grijs)':topo,'Topografie (kleur)':tile('topografic'),'Luchtfoto actueel':tile('orto')},null,{position:'topright'}).addTo(map);
