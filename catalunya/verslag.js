@@ -138,7 +138,7 @@ async function maakVerslag(ll){
   // Titel en samenvatting
   B.push(new Paragraph({text:'Gebiedsanalyse '+naam,heading:HeadingLevel.TITLE}),
     P(`Kaartlagen en luchtfoto's door de tijd · ${plaats?plaats+' · ':''}ca. ${nl(m.ha,1)} ha · ${datum}`,{color:'555555'}),
-    P('Automatisch gemaakt met de kaarttool Catalonië (prototype). Controleer de conclusies en vul de duiding aan.',{italics:true,color:'555555'}));
+    P('Automatisch gemaakt met Gebiedsanalyse Catalonië (GAC, prototype). Controleer de conclusies en vul de duiding aan.',{italics:true,color:'555555'}));
   B.push(Hd('1. Samenvatting'));
   const sam=[`Het gebied is ongeveer ${nl(m.ha,1)} ha groot (omtrek ${nl(m.km,2)} km)${plaats?` en ligt in ${plaats}`:''}.`];
   if(usos.length)sam.push(`SIGPAC-gebruik op de meetpunten: ${fr(nAgr)}% landbouw, ${fr(nWei)}% weide of struweelweide, ${fr(nBos)}% bos of struweel (${top(sp,'Gebruik')}).`);
@@ -148,7 +148,7 @@ async function maakVerslag(ll){
   if(capS?.hit)sam.push(`Landbouwgeschiktheid: ${capS.rows.map(r=>r[1]).join('; ')}.`);
   if(kv!==undefined)sam.push(`Koolstof in bomen gemiddeld ${nl(kv,0)} ton C/ha (2016-2017).`);
   if(vh!==undefined)sam.push(`Vegetatiehoogte gemiddeld ${nl(vh,1)} m (LiDAR 2021-2023).`);
-  sam.push(n2k?.hit?`${pct(n2k)}% van de meetpunten ligt in Natura 2000.`:'Het gebied ligt niet in Natura 2000 (op de meetpunten).');
+  sam.push(n2k?.hit?`${pct(n2k)}% van de meetpunten ligt in Natura 2000${(window.GAC_N2K?.codes(n2k.raw)||[]).length?' ('+window.GAC_N2K.codes(n2k.raw).map(c=>(window.GAC_N2K.N2K[c]?.naam||'')+' '+c).join(', ').trim()+')':''}.`:'Het gebied ligt niet in Natura 2000 (op de meetpunten).');
   if(pein?.hit)sam.push(`${pct(pein)}% ligt in het PEIN.`);
   if(bb?.hit)sam.push(`${pct(bb)}% ligt in bos met een beheerplan of in publiek bezit.`);
   sam.forEach(t=>B.push(bullet(t)));
@@ -192,6 +192,19 @@ async function maakVerslag(ll){
   if(n2k?.hit||pein?.hit)k.push('Beschermde natuur: beheer moet passen bij de instandhoudingsdoelen. Daartegenover staan Europese middelen (LIFE, GLB-agromilieumaatregelen) en een sterk verhaal voor producten uit het gebied.');
   if(bb?.hit)k.push('Bos met beheerplan of in publiek bezit: er is een beheerder om afspraken mee te maken over begrazing, dunning of brandgangen.');
   (k.length?k:['Geen specifieke kansen afgeleid; bespreek de kaarten met boer en beheerder.']).forEach(t=>B.push(bullet(t)));
+  // 5b. Natura 2000 en PEIN: beheerdoelen per gebied
+  const NK=window.GAC_N2K;
+  if(NK&&(n2k?.hit||pein?.hit)){
+    const cs=NK.codes(n2k?.raw),pn=NK.peinNamen(pein?.raw);
+    B.push(Hd('Natura 2000 en PEIN: doelen en wat ze betekenen',2));
+    for(const c of cs){const g=NK.N2K[c];
+      if(!g){B.push(P(`Natura 2000-gebied ${c}: nog geen samenvatting in de tool. Zie het EEA-gebiedsformulier (${NK.SDF(c)}) en het beheerinstrument van de Generalitat.`));continue}
+      B.push(Hd(`${g.naam} (${c})`,3),P(`${g.type}, ${g.ha.toLocaleString('nl-NL')} ha. ${g.ligging}`),PB('Doelen:',''));
+      g.doelen.forEach(t=>B.push(bullet(t)));B.push(PB('Maatregelen:',''));g.maatregelen.forEach(t=>B.push(bullet(t)));
+      B.push(PB('Wat betekent dit voor boeren en begrazing?',g.boer),P('Bronnen: '+g.bronnen.map(([t,u])=>`${t}: ${u}`).join(' · '),{size:18,color:'555555'}))}
+    pn.forEach(n=>{const q=NK.PEIN[n];if(q)B.push(PB(`PEIN ${n}${q.ha?` (${q.ha} ha)`:''}:`,q.tekst))});
+    B.push(P('Samenvatting gemaakt uit de kernwaardenfiches van de Generalitat (2024) en het beheerinstrument voor de ZEC (2014). Controleer bij de beheerder welke regels en subsidies nu gelden.',{italics:true,color:'555555'}));
+  }
 
   // 6. Gespreksagenda
   B.push(Hd('6. Gespreksagenda'));
@@ -212,7 +225,7 @@ async function maakVerslag(ll){
    `Beperkingen: de analyse gebruikt ${mp.length} meetpunten; de bosvoorraad is van 2016-2017; de bodemkaart 1:25.000 dekt niet heel Catalonië. Gewasaangifte (DUN), brandhistorie, habitats en begrazing zitten nog niet in deze lagen. De tekst is automatisch samengesteld en vraagt om eigen duiding.`].forEach(t=>B.push(bullet(t)));
 
   setSt('Word-bestand maken...');
-  const doc=new Document({creator:'Kaarttool Catalonië',title:'Gebiedsanalyse '+naam,styles:{default:{document:{run:{font:'Calibri',size:22}}}},sections:[{children:B}]});
+  const doc=new Document({creator:'Gebiedsanalyse Catalonië (GAC)',title:'Gebiedsanalyse '+naam,styles:{default:{document:{run:{font:'Calibri',size:22}}}},sections:[{children:B}]});
   const blob=await Packer.toBlob(doc);
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`Gebiedsanalyse_${naam.replace(/[^\w-]+/g,'_')}.docx`;document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),60000);

@@ -1,4 +1,4 @@
-// Kaarttool Catalonië. Lagen staan hier vast (geen GetCapabilities nodig).
+// Gebiedsanalyse Catalonië (GAC). Lagen staan hier vast (geen GetCapabilities nodig).
 // fi = formaat voor GetFeatureInfo: 'json', 'plain' of null (niet opvraagbaar).
 {
 const ICGC='https://geoserveis.icgc.cat/servei/catalunya/',IDE='https://geoserveis.ide.cat/servei/catalunya/';
@@ -44,6 +44,12 @@ const LAYERS=[
   subs:[S('PS.ProtectedSite','Natura 2000 (Catalonië)','Europees beschermde natuurgebieden (habitat- en vogelrichtlijn). Hier gelden instandhoudingsdoelen en zijn er Europese middelen (LIFE, GLB) voor beheer. Pioneers of Our Time werkt in drie Natura 2000-gebieden.')]},
  {id:'pein',name:'PEIN (Catalaans natuurplan)',grp:'Natuur',url:IDE+'inspire-pla-espais-interes-natural/wms',fi:'json',op:.45,
   subs:[S('PS.ProtectedSite','Pla d\'espais d\'interès natural','Gebieden die Catalonië zelf beschermt. Valt grotendeels samen met Natura 2000, maar heeft eigen regels voor bouwen en landgebruik.')]},
+ {id:'muc',name:'Ruimtelijke plannen (bestemmingen)',grp:'Beleid',url:IDE+'inspire-us-sol/wms',fi:'json',op:.55,
+  subs:[S('LU.ZoningElement','Bestemming per zone (MUC)','Mapa Urbanístic de Catalunya: de bestemming volgens de gemeentelijke plannen (POUM e.d.), zoals bebouwd gebied, uitbreidingsgebied en niet-bebouwbaar buitengebied met de subtypen agrarisch, bos of beschermd. Bepaalt wat er op een perceel gebouwd of veranderd mag worden.'),
+        S('LU.SpatialPlan','Plangebieden','De omtrek van de geldende ruimtelijke plannen per gemeente.')]},
+ {id:'brand',name:'Bosbranden sinds 1986',grp:'Bos en brand',vt:'https://tilemaps.icgc.cat/tileserver/tileserver.php/incendis_v3/{z}/{x}/{y}.pbf',fi:null,op:.6,
+  subs:[S('incendis','Brandperimeters 1986 tot heden','Omtrek van geregistreerde bosbranden in Catalonië (Generalitat, via ICGC). Klik op een brand voor jaar, datum, gemeente en oppervlakte. Laat zien waar het landschap eerder brandde en hoe het daarna terugkwam (vergelijk met de luchtfoto\'s).')],
+  leg:'<p><span style="display:inline-block;width:14px;height:10px;background:#f89210;border:1px solid #b30000"></span> kleine brand &nbsp; <span style="display:inline-block;width:14px;height:10px;background:#b10026"></span> grote brand</p>'},
  {id:'water',name:'Water en wetlands',grp:'Water',url:IDE+'inspire-hidrografia/wms',fi:'json',op:.7,
   subs:[S('HY.PhysicalWaters.Waterbodies','Rivieren en waterlopen','Rivieren en beken. Langs de Muga werken Pioneers of Our Time en zo\'n 40 partijen aan oeverherstel en waterkwaliteit.'),S('HY.PhysicalWaters.Wetland','Wetlands','Natte natuur zoals moerassen en lagunes.')]}
 ];
@@ -60,7 +66,7 @@ const legUrl=d=>d.url+'?service=WMS&version=1.3.0&request=GetLegendGraphic&forma
 const uitleg=d=>d.cur.uitleg||d.subs[0].uitleg||'';
 function renderLegend(){
   const box=document.getElementById('legenda'),act=LAYERS.filter(d=>d.wms&&map.hasLayer(d.wms));
-  box.innerHTML=act.length?act.map(d=>`<div class="lg"><h3>${esc(d.name)}</h3>${d.subs.length>1?`<p class="sub">${esc(d.cur.title)}</p>`:''}<p>${esc(uitleg(d))}</p>${d.fmt?'':`<img alt="" src="${esc(legUrl(d))}" onerror="this.remove()">`}</div>`).join(''):'<p class="s">Zet een kaartlaag aan om de legenda en uitleg te zien.</p>';
+  box.innerHTML=act.length?act.map(d=>`<div class="lg"><h3>${esc(d.name)}</h3>${d.subs.length>1?`<p class="sub">${esc(d.cur.title)}</p>`:''}<p>${esc(uitleg(d))}</p>${d.leg||(d.fmt||d.vt?'':`<img alt="" src="${esc(legUrl(d))}" onerror="this.remove()">`)}</div>`).join(''):'<p class="s">Zet een kaartlaag aan om de legenda en uitleg te zien.</p>';
 }
 function addLayer(d){
   const el=document.createElement('div');el.className='lay';
@@ -74,7 +80,12 @@ function addLayer(d){
   const make=()=>{
     if(d.wms) map.removeLayer(d.wms);
     d.cur=d.subs[+sel.value];
-    d.wms=L.tileLayer.wms(d.url,{layers:d.cur.name,format:d.fmt||'image/png',transparent:!d.fmt,version:'1.3.0',opacity:+rng.value,maxZoom:19,attribution:d.grp==='Landbouw'&&d.url.includes('mapa.gob')?'SIGPAC (MAPA)':d.id==='cat'?'Dirección General del Catastro':d.url.includes('ide.cat')?'IDEC / Generalitat de Catalunya':'ICGC'});
+    if(d.vt){const kl=a=>a>3e7?'#b10026':a>1e7?'#fc4908':a>1e6?'#f89210':'#f6b614';
+      d.wms=L.vectorGrid.protobuf(d.vt,{interactive:true,maxNativeZoom:14,maxZoom:19,opacity:+rng.value,attribution:'Incendis: Generalitat de Catalunya / ICGC',
+        vectorTileLayerStyles:{incendis_4326_poligons_v2:p=>({fill:true,fillColor:kl(+p.AREA||0),fillOpacity:.45,color:'#b30000',weight:1}),incendis_4326_centroides_v2:()=>[]}});
+      d.wms.on('click',e=>{KT.fire={p:e.layer.properties,t:Date.now()}});
+      if(cb.checked) d.wms.addTo(map);renderLegend();return}
+    d.wms=L.tileLayer.wms(d.url,{layers:d.cur.name,format:d.fmt||'image/png',transparent:!d.fmt,version:'1.3.0',opacity:+rng.value,maxZoom:19,className:'lay-'+d.id,attribution:d.grp==='Landbouw'&&d.url.includes('mapa.gob')?'SIGPAC (MAPA)':d.id==='cat'?'Dirección General del Catastro':d.url.includes('ide.cat')?'IDEC / Generalitat de Catalunya':'ICGC'});
     if(cb.checked) d.wms.addTo(map);
     renderLegend();
   };
@@ -123,13 +134,14 @@ async function gfi(d,layer,ctx,fmt){
 }
 const SKIP=/^(_uso|gml_id|fid|id|geom|geometry|the_geom|shape|objectid|bbox|red|green|blue|value_0|inspireid.*|beginlifespanversion|endlifespanversion|.*namespace|versionid|legalfoundation.*|localid)$/i;
 const val=v=>typeof v==='number'?String(Math.round(v*100)/100).replace('.',','):typeof v==='object'?JSON.stringify(v):String(v);
+const brandInfo=p=>({'Jaar':p.ANY,'Datum':p.DATA_INCEN,'Gemeente':p.MUNICIPI,'Oppervlakte (ha)':p.AREA?Math.round(+p.AREA/1e4*10)/10:''});
 map.on('click',async ev=>{
   if(KT.drawing) return;
   const info=document.getElementById('info'),act=LAYERS.filter(d=>d.wms&&map.hasLayer(d.wms));
   if(!act.length){info.innerHTML='<p class="s">Zet eerst een of meer lagen aan.</p>';return}
   info.innerHTML='<p class="s">Bezig met opvragen...</p>';
   const ctx=ctxAt(ev.latlng);
-  const res=await Promise.all(act.map(async d=>{if(!d.fi||(d.fi==='sigpac'&&d.cur.name!=='AU.Sigpac:recinto')) return {d,f:[],none:1};try{return {d,f:await gfi(d,d.cur.name,ctx)}}catch(e){return {d,f:[],err:1}}}));
+  const res=await Promise.all(act.map(async d=>{if(d.vt){await new Promise(r=>setTimeout(r,30));const h=KT.fire&&Date.now()-KT.fire.t<800?KT.fire.p:null;return {d,f:h?[brandInfo(h)]:[]}}if(!d.fi||(d.fi==='sigpac'&&d.cur.name!=='AU.Sigpac:recinto')) return {d,f:[],none:1};try{return {d,f:await gfi(d,d.cur.name,ctx)}}catch(e){return {d,f:[],err:1}}}));
   info.innerHTML=res.map(({d,f,err,none})=>{
     const rows=f.flatMap(p=>Object.entries(p).filter(([k,v])=>v!==null&&v!==''&&!SKIP.test(k)).map(([k,v])=>`<tr><td>${esc(/^(GRAY_INDEX|value|Band1|pixel)$/i.test(k)?'Waarde':k)}</td><td>${esc(val(v))}</td></tr>`));
     return `<table><tr><th colspan="2">${esc(d.name+(d.subs.length>1?': '+d.cur.title:''))}</th></tr>${rows.join('')||`<tr><td colspan="2">${none?'Alleen beeld, geen gegevens op te vragen':err?'Kon niet opvragen':'Geen gegevens op dit punt'}</td></tr>`}</table>`;
@@ -167,9 +179,11 @@ async function kansen(ctx){
   const hel=sp?+sp['Gemiddelde helling (%)']:0;
   if(isAgr&&hel>15) tips.push(['Erosie op helling',`Dit perceel heeft een gemiddelde helling van ${val(hel)}%. Op akkers is dat gevoelig voor erosie bij hevige najaarsbuien. Vaste bodembedekking, terrassen en muurtjes onderhouden of omzetten naar (begraasde) weide helpen.`]);
   if(n2k||pein) tips.push(['Beschermde natuur',`Dit punt ligt in ${n2k?'Natura 2000':''}${n2k&&pein?' en ':''}${pein?'PEIN':''}. Beheer moet passen bij de instandhoudingsdoelen; daar tegenover staan Europese middelen (LIFE, GLB-agromilieumaatregelen, Natura 2000-vergoedingen) en een sterk verhaal voor producten uit het gebied.`]);
+  const fh=KT.fire&&Date.now()-KT.fire.t<1500?KT.fire.p:null;
+  if(fh) tips.push(['Hier heeft het gebrand',`In ${fh.ANY||'het verleden'} brandde hier ${fh.AREA?Math.round(+fh.AREA/1e4)+' ha':'een gebied'} (gemeente ${fh.MUNICIPI||'onbekend'}). Vergelijk de luchtfoto's van voor en na: groeide het terug als dicht struweel? Dan is begrazing of beheer van de nieuwe vegetatie extra waardevol om herhaling te voorkomen.`]);
   if(bb) tips.push(['Bos met beheerplan of in publiek bezit','Hier is een beheerder (gemeente, Generalitat of eigenaar met plan). Een goed aanspreekpunt voor afspraken over begrazing, dunning of brandgangen.']);
   const feit=[sp&&`SIGPAC-gebruik: ${sp['Gebruik']}, helling ${val(sp['Gemiddelde helling (%)'])}%`,kl&&`Bodembedekking 2024: ${kl}`,capv&&`Landbouwgeschiktheid: ${capv.slice(0,80)}`,cv&&`Koolstof in bomen: ${val(cv)} t C/ha`,vh&&`Vegetatiehoogte: ${val(vh)} m`].filter(Boolean);
-  box.innerHTML=(feit.length?`<p class="s">${feit.map(esc).join('<br>')}</p>`:'')+(tips.length?tips.map(([t,x])=>`<div class="tip"><b>${esc(t)}</b>${esc(x)}</div>`).join(''):'<p class="s">Geen specifieke kansen gevonden op dit punt (bijvoorbeeld bebouwing of water).</p>')+'<p class="s">Deze kansen zijn afgeleid uit open kaarten met eenvoudige regels. Gebruik ze als gespreksstarter, niet als advies op perceelniveau.</p>';
+  box.innerHTML=(feit.length?`<p class="s">${feit.map(esc).join('<br>')}</p>`:'')+(tips.length?tips.map(([t,x])=>`<div class="tip"><b>${esc(t)}</b>${esc(x)}</div>`).join(''):'<p class="s">Geen specifieke kansen gevonden op dit punt (bijvoorbeeld bebouwing of water).</p>')+'<p class="s">Deze kansen zijn afgeleid uit open kaarten met eenvoudige regels. Gebruik ze als gespreksstarter, niet als advies op perceelniveau.</p>'+(window.GAC_N2K&&(n2k||pein)?window.GAC_N2K.html(n2k?[n2k]:[],pein?[pein]:[]):'');
 }
 
 // Zoeken via ICGC-geocoder
