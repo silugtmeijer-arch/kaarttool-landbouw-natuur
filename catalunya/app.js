@@ -74,7 +74,7 @@ function addLayer(d){
   const make=()=>{
     if(d.wms) map.removeLayer(d.wms);
     d.cur=d.subs[+sel.value];
-    d.wms=L.tileLayer.wms(d.url,{layers:d.cur.name,format:d.fmt||'image/png',transparent:!d.fmt,version:'1.3.0',opacity:+rng.value,maxZoom:19,attribution:d.grp==='Landbouw'&&d.url.includes('mapa.gob')?'SIGPAC (MAPA)':d.id==='cat'?'Dirección General del Catastro':d.url.includes('ide.cat')?'IDEC / Generalitat de Catalunya':'ICGC'});
+    d.wms=L.tileLayer.wms(d.url,{layers:d.cur.name,format:d.fmt||'image/png',transparent:!d.fmt,version:'1.3.0',opacity:+rng.value,maxZoom:19,className:'lay-'+d.id,attribution:d.grp==='Landbouw'&&d.url.includes('mapa.gob')?'SIGPAC (MAPA)':d.id==='cat'?'Dirección General del Catastro':d.url.includes('ide.cat')?'IDEC / Generalitat de Catalunya':'ICGC'});
     if(cb.checked) d.wms.addTo(map);
     renderLegend();
   };
@@ -169,7 +169,7 @@ async function kansen(ctx){
   if(n2k||pein) tips.push(['Beschermde natuur',`Dit punt ligt in ${n2k?'Natura 2000':''}${n2k&&pein?' en ':''}${pein?'PEIN':''}. Beheer moet passen bij de instandhoudingsdoelen; daar tegenover staan Europese middelen (LIFE, GLB-agromilieumaatregelen, Natura 2000-vergoedingen) en een sterk verhaal voor producten uit het gebied.`]);
   if(bb) tips.push(['Bos met beheerplan of in publiek bezit','Hier is een beheerder (gemeente, Generalitat of eigenaar met plan). Een goed aanspreekpunt voor afspraken over begrazing, dunning of brandgangen.']);
   const feit=[sp&&`SIGPAC-gebruik: ${sp['Gebruik']}, helling ${val(sp['Gemiddelde helling (%)'])}%`,kl&&`Bodembedekking 2024: ${kl}`,capv&&`Landbouwgeschiktheid: ${capv.slice(0,80)}`,cv&&`Koolstof in bomen: ${val(cv)} t C/ha`,vh&&`Vegetatiehoogte: ${val(vh)} m`].filter(Boolean);
-  box.innerHTML=(feit.length?`<p class="s">${feit.map(esc).join('<br>')}</p>`:'')+(tips.length?tips.map(([t,x])=>`<div class="tip"><b>${esc(t)}</b>${esc(x)}</div>`).join(''):'<p class="s">Geen specifieke kansen gevonden op dit punt (bijvoorbeeld bebouwing of water).</p>')+'<p class="s">Deze kansen zijn afgeleid uit open kaarten met eenvoudige regels. Gebruik ze als gespreksstarter, niet als advies op perceelniveau.</p>';
+  box.innerHTML=(feit.length?`<p class="s">${feit.map(esc).join('<br>')}</p>`:'')+(tips.length?tips.map(([t,x])=>`<div class="tip"><b>${esc(t)}</b>${esc(x)}</div>`).join(''):'<p class="s">Geen specifieke kansen gevonden op dit punt (bijvoorbeeld bebouwing of water).</p>')+'<p class="s">Deze kansen zijn afgeleid uit open kaarten met eenvoudige regels. Gebruik ze als gespreksstarter, niet als advies op perceelniveau.</p>'+(window.GAC_N2K&&(n2k||pein)?window.GAC_N2K.html(n2k?[n2k]:[],pein?[pein]:[]):'');
 }
 
 // Zoeken via ICGC-geocoder
