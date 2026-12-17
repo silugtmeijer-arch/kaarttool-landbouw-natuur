@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><title>probe</title><pre id=o style="white-space:pre-wrap"></pre><script>
+const o=document.getElementById('o');const log=s=>o.textContent+=s+'\n';
+const T='https://gegevensmagazijn.tweedekamer.nl/OData/v4/2.0/';
+const Z=['stikstof','mest','Natura 2000','natuur','landbouw','landelijk gebied','NPLG','GLB','gewasbescherming','agrari','veehouderij','derogatie','biodiversiteit','waterkwaliteit','boeren','Taskforce'];
+const orf=(f,n)=>'('+Z.slice(0,n).map(k=>`contains(${f},'${k}')`).join(' or ')+')';
+const V={
+ a1:T+"Activiteit?$top=3&$filter="+encodeURIComponent("Datum ge 2026-12-17 and "+orf('Onderwerp',16)),
+ a2:T+"Activiteit?$top=3&$filter="+encodeURIComponent("Datum ge 2026-12-17 and Verwijderd eq false and "+orf('Onderwerp',4)),
+ a3:T+"Activiteit?$top=3&$filter="+encodeURIComponent("Datum ge 2026-12-17 and Status ne 'Geannuleerd' and "+orf('Onderwerp',4)),
+ a4:T+"Activiteit?$top=3&$filter="+encodeURIComponent("Datum ge 2026-12-17 and Soort ne 'Procedurevergadering' and "+orf('Onderwerp',4)),
+ a5:T+"Activiteit?$top=3&$filter="+encodeURIComponent("Datum ge 2026-12-17 and "+orf('Onderwerp',8)),
+ z1:T+"Zaak?$top=3&$filter="+encodeURIComponent("GestartOp ge 2026-09-17 and "+orf('Onderwerp',16)),
+ z2:T+"Zaak?$top=3&$filter="+encodeURIComponent("GestartOp ge 2026-09-17 and ("+orf('Onderwerp',8)+" or "+orf('Titel',8)+")"),
+ z3:T+"Zaak?$top=3&$expand=Document($select=DocumentNummer,Soort;$top=1)&$filter="+encodeURIComponent("GestartOp ge 2026-09-17 and "+orf('Onderwerp',4)),
+};
+(async()=>{for(const[k,u]of Object.entries(V)){try{const r=await fetch(u);const t=await r.text();log(k+' '+r.status+' '+(r.ok?'':t.slice(0,300)))}catch(e){log(k+' FOUT '+e.message)}}log('KLAAR')})();
+</script>
