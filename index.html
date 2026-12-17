@@ -42,7 +42,7 @@ button{font:inherit;padding:8px 12px;border:0;border-radius:6px;background:var(-
 #hulpknop{background:#fff;color:var(--acc);border:1px solid var(--acc);padding:4px 10px;font-size:13px;margin:0 0 12px}
 dialog#hulp{max-width:560px;border:0;border-radius:10px;padding:20px 24px;box-shadow:0 10px 40px rgba(0,0,0,.25);font-size:14px}
 dialog#hulp h2{color:var(--ink);font-size:17px;margin:0 0 8px}dialog#hulp ol{padding-left:20px;margin:8px 0}dialog#hulp li{margin-bottom:6px}dialog::backdrop{background:rgba(0,0,0,.35)}
-#vsl .rij,#scr .rij{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}#vsl button,#scr button{padding:5px 10px;font-size:13px}#vsl button.licht,#scr button.licht{background:#fff;color:var(--acc);border:1px solid var(--acc)}
+#vsl .rij,#scr .rij,#bedrijf .rij{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}#vsl button,#scr button,#bedrijf button{padding:5px 10px;font-size:13px}#vsl button.licht,#scr button.licht,#bedrijf button.licht{background:#fff;color:var(--acc);border:1px solid var(--acc)}
 .hoek{background:#fff;border:2px solid var(--acc);border-radius:50%}
 </style>
 </head>
@@ -55,6 +55,8 @@ dialog#hulp h2{color:var(--ink);font-size:17px;margin:0 0 8px}dialog#hulp ol{pad
   <ul id="hits"></ul>
   <h2>Kaartlagen</h2>
   <div id="layers"></div>
+  <h2>Mijn bedrijf</h2>
+  <div id="bedrijf"></div>
   <h2>Verslag maken (Word)</h2>
   <div id="vsl">
     <p class="s">Wijs een gebied aan en krijg een Word-verslag met per kaartlaag een kaart, legenda en wat de laag op meetpunten in het gebied zegt, plus Topotijdreis-kaarten, kansen en een gespreksagenda.</p>
@@ -89,6 +91,7 @@ dialog#hulp h2{color:var(--ink);font-size:17px;margin:0 0 8px}dialog#hulp ol{pad
     <li><b>Lees de legenda.</b> Rechts staat bij elke actieve laag wat de kleuren betekenen en waarom de laag ertoe doet.</li>
     <li><b>Klik op een perceel.</b> Rechts zie je wat elke actieve laag over die plek zegt, plus een overzicht van ecosysteemdiensten met kansen. Klik een dienst open voor uitleg en "Toon op kaart".</li>
     <li><b>Kijk terug in de tijd.</b> Zet de Topotijdreis aan en kies een jaar om te zien hoe het gebied er vroeger uitzag.</li>
+    <li><b>Zet je eigen bedrijf erin.</b> Onder "Mijn bedrijf" klik je je percelen aan op de gewaspercelenkaart, teken je ze in of laad je een bestand (GeoJSON of KML). Ze blijven in je eigen browser en je kunt ze exporteren.</li>
     <li><b>Maak een verslag.</b> Teken onder "Verslag maken" een gebied (klik de hoekpunten, dan "Klaar") en klik op "Maak verslag (Word)". Je krijgt een Word-bestand met kaarten, legenda's, Topotijdreis, kansen en een gespreksagenda. Het maken duurt ongeveer een minuut.</li>
     <li><b>Eigen materiaal toevoegen.</b> Leg een screenshot (bijvoorbeeld uit Google Maps) over de kaart, of plak de link van een kaartdienst (WMS) van bijvoorbeeld je provincie.</li>
   </ol>
@@ -232,7 +235,7 @@ document.getElementById('eigen').onsubmit=e=>{
 
 // Klik: GetFeatureInfo op alle actieve lagen
 map.on('click',async ev=>{
-  if(window.KT?.drawing) return;
+  if(window.KT?.drawing||window.KT?.kiezen) return;
   const info=document.getElementById('info');
   const act=LAYERS.filter(d=>d.wms&&map.hasLayer(d.wms));
   if(!act.length){info.innerHTML='<p class="s">Zet eerst een of meer lagen aan.</p>';return}
@@ -325,5 +328,6 @@ window.KT=Object.assign(window.KT||{},{LAYERS,INFO,DUID,KANS,map,esc,legUrl,rend
 </script>
 <script src="lib/proj4.js"></script>
 <script src="extra.js?v=5"></script>
+<script src="bedrijf.js?v=1"></script>
 </body>
 </html>
