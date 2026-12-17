@@ -96,15 +96,25 @@ document.getElementById('eigen').onsubmit=e=>{
 };
 
 // GetFeatureInfo: json of plain text (key = 'waarde')
-async function gfi(d,layer,ctx){
-  const p={service:'WMS',version:'1.3.0',request:'GetFeatureInfo',layers:layer,query_layers:layer,styles:'',crs:'EPSG:3857',bbox:ctx.bbox,width:ctx.w,height:ctx.h,i:ctx.i,j:ctx.j,feature_count:3,info_format:d.fi==='plain'?'text/plain':'application/json'};
+async function gfi(d,layer,ctx,fmt){
+  fmt=fmt||d.fi;
+  const p={service:'WMS',version:'1.3.0',request:'GetFeatureInfo',layers:layer,query_layers:layer,styles:'',crs:'EPSG:3857',bbox:ctx.bbox,width:ctx.w,height:ctx.h,i:ctx.i,j:ctx.j,feature_count:3,info_format:{plain:'text/plain',html:'text/html',json:'application/json'}[fmt]};
   const t=await (await fetch(d.url+'?'+new URLSearchParams(p))).text();
-  if(d.fi==='plain'){
+  if(fmt==='plain'){
     if(/no features/i.test(t)) return [];
     const o={};t.split('\n').forEach(r=>{const m=/^\s*([\w.]+)\s*=\s*'?(.*?)'?\s*$/.exec(r);if(m&&!/^(x|y|red|green|blue|geom|the_geom)$/i.test(m[1])) o[m[1]]=m[2]});
     return Object.keys(o).length?[o]:[];
   }
-  const j=JSON.parse(t);return (j.features||[]).map(f=>f.properties||{});
+  if(fmt==='html'){
+    const doc=new DOMParser().parseFromString(t,'text/html'),out=[];
+    doc.querySelectorAll('table').forEach(tb=>{const rows=[...tb.rows];if(!rows.length) return;
+      const hd=[...rows[0].cells].map(c=>c.textContent.trim());
+      if(rows.length>1&&rows[0].querySelector('th')&&rows[1].cells.length===hd.length){rows.slice(1).forEach(r=>{const o={};[...r.cells].forEach((c,i)=>o[hd[i]]=c.textContent.trim());out.push(o)})}
+      else{const o={};rows.forEach(r=>{if(r.cells.length>=2) o[r.cells[0].textContent.trim()]=r.cells[1].textContent.trim()});if(Object.keys(o).length) out.push(o)}});
+    return out;
+  }
+  try{const j=JSON.parse(t);return (j.features||[]).map(f=>f.properties||{})}
+  catch(e){return gfi(d,layer,ctx,'html')}
 }
 const SKIP=/^(gml_id|fid|id|geom|geometry|the_geom|shape|objectid|bbox|red|green|blue|value_0|inspireid.*|beginlifespanversion|endlifespanversion|.*namespace|versionid|legalfoundation.*|localid)$/i;
 const val=v=>typeof v==='number'?String(Math.round(v*100)/100).replace('.',','):typeof v==='object'?JSON.stringify(v):String(v);
