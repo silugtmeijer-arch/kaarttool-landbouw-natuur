@@ -58,14 +58,14 @@ const P='https://service.pdok.nl/';
 const LAYERS=[
  {id:'brp',name:'Gewaspercelen (BRP)',grp:'Landbouw',url:P+'rvo/gewaspercelen/wms/v1_0',pref:'BrpGewas',op:.6,on:true},
  {id:'bodem',name:'Bodemkaart 1:50.000',grp:'Abiotiek',url:P+'bzk/bro-bodemkaart/wms/v1_0',pref:'soilarea',op:.6},
- {id:'gw',name:'Grondwaterspiegeldiepte (GHG/GLG/Gt)',grp:'Abiotiek',url:P+'bzk/bro-grondwaterspiegeldiepte/wms/v2_0',op:.6},
+ {id:'gw',name:'Grondwaterspiegeldiepte (GHG/GLG/Gt)',grp:'Abiotiek',url:P+'bzk/bro-grondwaterspiegeldiepte/wms/v2_0',pref:'bro-grondwaterspiegeldieptemetingen-GT',op:.6},
  {id:'geo',name:'Geomorfologische kaart',grp:'Abiotiek',url:P+'bzk/bro-geomorfologischekaart/wms/v2_0',op:.6},
  {id:'ahn',name:'Hoogte (AHN, maaiveld)',grp:'Abiotiek',url:P+'rws/ahn/wms/v1_0',pref:'dtm_05m',op:.7},
  {id:'fgr',name:'Fysisch-geografische regio\'s',grp:'Landschap',url:P+'rvo/fysisch-geografische-regios/wms/v1_0',op:.5},
  {id:'nnn',name:'Natuurnetwerk Nederland',grp:'Natuur',url:P+'provincies/natuurnetwerk-nederland/wms/v1_0',op:.5},
  {id:'n2k',name:'Natura 2000',grp:'Natuur',url:P+'rvo/natura2000/wms/v1_0',op:.5,on:true}
 ];
-const map=L.map('map',{zoomControl:true}).setView([52.53,5.62],13); // Flevopolder (BRP zichtbaar vanaf ca. 1:50.000)
+const map=L.map('map',{zoomControl:true}).setView([52.53,5.62],14); // Flevopolder (BRP zichtbaar vanaf ca. 1:50.000)
 const brt=L.tileLayer(P+'brt/achtergrondkaart/wmts/v2_0/grijs/EPSG:3857/{z}/{x}/{y}.png',{maxZoom:19,maxNativeZoom:19,attribution:'Kadaster / PDOK'});
 const lucht=L.tileLayer(P+'hwh/luchtfotorgb/wmts/v1_0/Actueel_orthoHR/EPSG:3857/{z}/{x}/{y}.jpeg',{maxZoom:19,attribution:'Luchtfoto Beeldmateriaal.nl / PDOK'});
 brt.addTo(map);
