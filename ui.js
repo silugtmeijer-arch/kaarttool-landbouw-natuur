@@ -111,13 +111,14 @@ KT.toonPaneel=()=>{if(mobiel()){rechts.classList.add('paneel');rechts.scrollTop=
 $('sluitpaneel').onclick=()=>{rechts.classList.remove('paneel');map.closePopup()};
 }
 // TIJDELIJK: diagnose (?probe) voor de review, wordt weer verwijderd
-if(/probe/.test(location.search)) setTimeout(async()=>{
-  const pre=document.createElement('pre');pre.id='probe';pre.style.cssText='white-space:pre-wrap;font-size:11px';pre.textContent='DIAGNOSE start\n';$('info').prepend(pre);
+{const KT=window.KT;if(/probe/.test(location.search)) setTimeout(async()=>{
+  const pre=document.createElement('pre');pre.id='probe';pre.style.cssText='white-space:pre-wrap;font-size:11px';pre.textContent='DIAGNOSE start\n';document.getElementById('info').prepend(pre);
   const log=t=>pre.textContent+=t+'\n';
   const tijd=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),ms))]);
-  for(const [id,n] of PROV){const d=laag(id);try{await tijd(d.klaar,15000);const i=ambitieIdx(d.subs);log(`${n}: ${d.subs.length} subs; ambitie = ${d.subs[i]?.title||'-'} [${d.subs[i]?.name||''}]; cur=${d.cur?.title}`)}catch(e){log(n+': caps '+e.message)}}
+  for(const [id,n] of KT.PROV){const d=KT.LAYERS.find(x=>x.id===id);try{await tijd(d.klaar,15000);const i=KT.kiesSub(d.subs,/ambitie/i);log(`${n}: ${d.subs.length} subs; ambitie = ${d.subs[i]?.title||'-'} [${d.subs[i]?.name||''}]; cur=${d.cur?.title}`)}catch(e){log(n+': caps '+e.message)}}
   const PT=[['Flevoland',52.53,5.62],['Kampen OV',52.57,5.95],['Harderwijk GLD',52.33,5.66],['Leusden UT',52.12,5.42],['Schagen NH',52.79,4.85],['Gouda ZH',51.99,4.66],['Zeeland',51.50,3.80],['Fryslan',53.10,5.80],['Groningen',53.30,6.70],['Drenthe',52.85,6.60]];
   for(const [n,la,lo] of PT){const dd=0.0015;const g={type:'Polygon',coordinates:[[[lo-dd,la-dd],[lo+dd,la-dd],[lo+dd,la+dd],[lo-dd,la+dd],[lo-dd,la-dd]]]};
     try{const l=await tijd(KT.simulatie.ligging({id:'probe'+n,geometry:g}),30000);log(`LIG ${n}: prov=${l.prov} zg=${JSON.stringify(l.zg)} amb=${l.ambitie} nnn=${l.nnn} bronnen=${JSON.stringify(l.bronnen)}`)}catch(e){log('LIG '+n+': FOUT '+e.message)}}
   log('DIAGNOSE klaar');
 },3000);
+}
