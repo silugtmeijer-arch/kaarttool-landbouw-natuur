@@ -136,7 +136,7 @@ const SKIP=/^(_uso|gml_id|fid|id|geom|geometry|the_geom|shape|objectid|bbox|red|
 const val=v=>typeof v==='number'?String(Math.round(v*100)/100).replace('.',','):typeof v==='object'?JSON.stringify(v):String(v);
 const brandInfo=p=>({'Jaar':p.ANY,'Datum':p.DATA_INCEN,'Gemeente':p.MUNICIPI,'Oppervlakte (ha)':p.AREA?Math.round(+p.AREA/1e4*10)/10:''});
 map.on('click',async ev=>{
-  if(KT.drawing) return;
+  if(KT.drawing||KT.kiezen) return;
   const info=document.getElementById('info'),act=LAYERS.filter(d=>d.wms&&map.hasLayer(d.wms));
   if(!act.length){info.innerHTML='<p class="s">Zet eerst een of meer lagen aan.</p>';return}
   info.innerHTML='<p class="s">Bezig met opvragen...</p>';
