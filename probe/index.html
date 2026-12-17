@@ -1,10 +1,24 @@
-<!doctype html><meta charset="utf-8"><title>probe</title><pre id=o></pre><script>
+<!doctype html><meta charset="utf-8"><title>probe</title><pre id=o style="white-space:pre-wrap"></pre><script>
 const o=document.getElementById('o');const log=s=>o.textContent+=s+'\n';
-const U=[
-"https://gegevensmagazijn.tweedekamer.nl/OData/v4/2.0/Zaak?$top=3&$orderby=GestartOp desc&$filter=contains(Onderwerp,'stikstof')&$select=Nummer,Onderwerp,Soort,GestartOp,Titel",
-"https://gegevensmagazijn.tweedekamer.nl/OData/v4/2.0/Activiteit?$top=3&$orderby=Datum desc&$filter=Voortouwnaam eq 'Landbouw, Visserij, Voedselzekerheid en Natuur'&$select=Onderwerp,Datum,Soort,Nummer",
-"https://repository.overheid.nl/sru?query=(c.product-area==officielepublicaties AND dt.type==Staatsblad AND cql.textAndIndexes=\"stikstof\")&maximumRecords=3&sortKeys=dt.modified,,0",
-"https://repository.overheid.nl/sru?query=c.product-area==officielepublicaties and cql.textAndIndexes=stikstof&maximumRecords=2"
+const T='https://gegevensmagazijn.tweedekamer.nl/OData/v4/2.0/';
+const kw="(contains(Onderwerp,'stikstof') or contains(Onderwerp,'Natura 2000') or contains(Onderwerp,'mest') or contains(Onderwerp,'landbouw'))";
+const J=[
+T+"Activiteit?$top=2&$orderby=Datum desc",
+T+"Activiteit?$top=8&$orderby=Datum&$filter=Datum ge 2026-12-17 and "+kw+"&$select=Nummer,Onderwerp,Datum,Soort,Voortouwafkorting,Voortouwnaam,Status",
+T+"Zaak?$top=6&$orderby=GestartOp desc&$filter="+kw+"&$select=Nummer,Onderwerp,Soort,GestartOp,Titel,Status,Afgedaan&$expand=Document($select=DocumentNummer,Titel,Soort;$top=1)",
 ];
-(async()=>{for(const u of U){try{const r=await fetch(u);const t=await r.text();log('## OK '+r.status+' '+u+'\n'+t.slice(0,1500))}catch(e){log('## FOUT '+u+' -> '+e.message)}}log('KLAAR')})();
+const S='https://repository.overheid.nl/sru?maximumRecords=4&query=';
+const X=[
+S+encodeURIComponent('c.product-area==officielepublicaties AND w.publicatienaam==Staatsblad AND dt.available>=2026-11-01')+'&sortKeys=dt.available,,0',
+S+encodeURIComponent('c.product-area==officielepublicaties AND w.publicatienaam==Staatsblad AND (cql.textAndIndexes=stikstof OR cql.textAndIndexes=meststoffen OR cql.textAndIndexes=natuur)')+'&sortKeys=dt.available,,0',
+S+encodeURIComponent('c.product-area==officielepublicaties AND w.publicatienaam==Staatscourant AND dt.creator=="Ministerie van Landbouw, Visserij, Voedselzekerheid en Natuur" AND dt.available>=2026-12-01')+'&sortKeys=dt.available,,0',
+];
+const sel=(n,t)=>[...n.getElementsByTagNameNS('*',t)].map(e=>e.textContent);
+(async()=>{
+for(const u of J){try{const r=await fetch(u);const t=await r.text();log('## '+r.status+' '+u+'\n'+t.slice(0,2500))}catch(e){log('## FOUT '+u+' '+e.message)}}
+for(const u of X){try{const r=await fetch(u);const x=new DOMParser().parseFromString(await r.text(),'text/xml');
+ log('## '+r.status+' '+decodeURIComponent(u)+' n='+sel(x,'numberOfRecords')[0]+' diag='+sel(x,'message').join('|'));
+ for(const rec of x.getElementsByTagNameNS('*','record')){log(' - '+sel(rec,'available')[0]+' | '+sel(rec,'type').join('/')+' | '+sel(rec,'title')[0]+' | '+sel(rec,'creator')[0]+' | '+(sel(rec,'preferredUrl')[0]||sel(rec,'url')[0]||''))}
+}catch(e){log('## FOUT '+u+' '+e.message)}}
+log('KLAAR')})();
 </script>
