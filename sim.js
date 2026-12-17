@@ -81,15 +81,19 @@ async function ligging(p){
   if(cache[p.id]) return cache[p.id];
   const ll=punt(p.geometry);
   const q=(l)=>l?gfi(l.url,l.naam,ll):Promise.resolve(null);
-  const flv=re=>laagVan('flv',re);
+  const prov=ll.lat>52.25&&ll.lat<52.75&&ll.lng>5.1&&ll.lng<6.0?'flv':ll.lat>52.95&&ll.lat<53.56&&ll.lng>6.18&&ll.lng<7.25?'gro':ll.lat>52.75&&ll.lat<53.5&&ll.lng>5.3&&ll.lng<6.45?'fry':null;
+  const BRON={flv:{akker:/zoekgebied_akkerland/i,grasland:/zoekgebied_grasland/i,dooradering:/zoekgebied_dooradering/i,ambitie:/^gn_imna_natuur_ambitie$/i},
+    gro:{akker:/^Natuurbeheerplan2026ZoekgebiedAgrarisch-A12/,grasland:/^Natuurbeheerplan2026ZoekgebiedAgrarisch-A11/,dooradering:/^Natuurbeheerplan2026ZoekgebiedAgrarisch-A15/,ambitie:/^Natuurbeheerplan2026BeheergebiedAmbitie$/},
+    fry:{ambitie:/BeheergebiedAmbitie/,agrarisch:/AgrarischZoekGebied/}}[prov]||{};
   const nnnL=laagVan('nnn'),n2kL=laagVan('n2k');
   const rond=[[300,0],[-300,0],[0,300],[0,-300]].map(([dx,dy])=>{const c=map.options.crs.project(ll);return map.options.crs.unproject(L.point(c.x+dx,c.y+dy))});
-  const [akker,gras,door,ambitie,nnn,n2k,...nnnRond]=await Promise.all([
-    q(flv(/zoekgebied_akkerland/i)),q(flv(/zoekgebied_grasland/i)),q(flv(/zoekgebied_dooradering/i)),q(flv(/^gn_imna_natuur_ambitie$/i)),
+  const pl=k=>BRON[k]?q(laagVan(prov,BRON[k])):Promise.resolve(null);
+  const [akker,gras,door,agr,ambitie,nnn,n2k,...nnnRond]=await Promise.all([pl('akker'),pl('grasland'),pl('dooradering'),pl('agrarisch'),pl('ambitie'),
     q(nnnL),q(n2kL),...rond.map(r=>nnnL?gfi(nnnL.url,nnnL.naam,r):Promise.resolve(null))]);
-  // Flevoland-lagen geven alleen buiten de provincie geen antwoord; zonder lagen is de ANLb-ligging onbekend
-  const flvBekend=[akker,gras,door].some(v=>v!==null)&&ll.lat>52.25&&ll.lat<52.75&&ll.lng>5.1&&ll.lng<6.0;
-  return cache[p.id]={zg:flvBekend?{akker,grasland:gras,dooradering:door}:null,ambitie:flvBekend?ambitie:null,nnn,n2k,nnnNabij:nnnRond.some(Boolean)};
+  // Fryslân kent één agrarisch zoekgebied: geldt dan voor alle leefgebieden
+  const zg=prov==='fry'?(agr===null?null:{akker:agr,grasland:agr,dooradering:agr}):([akker,gras,door].some(v=>v!==null)?{akker,grasland:gras,dooradering:door}:null);
+  const PROV={flv:'Flevoland',gro:'Groningen',fry:'Fryslân'};
+  return cache[p.id]={zg,ambitie,nnn,n2k,nnnNabij:nnnRond.some(Boolean),prov:PROV[prov]||null,ll};
 }
 
 // Toets per perceel. Kleur: g (past), o (kan, met voorwaarden), r (niet via deze route), n (onbekend).
@@ -152,7 +156,7 @@ async function teken(){
         <p class="s" style="margin:4px 0 0">Tekort = (saldo nu \u2212 saldo nieuw \u2212 ANLb \u2212 eco-premie) \u00d7 ${fmt(ha,2)} ha. Standaardsaldi per gewas: KWIN-AGV (WUR). ANLb-bedragen: vraag het collectief.</p></details>`;
       if(lig){
         const w=[];
-        if(b.lg&&lig.zg?.[b.lg]) w.push(`leefgebied ${LG[b.lg]} (${SOORT[b.lg]})`);
+        if(b.lg&&lig.zg?.[b.lg]) w.push(`leefgebied ${LG[b.lg]}${lig.prov==="Flevoland"?" ("+SOORT[b.lg]+")":""}`);
         if((b.nat||b.lg)&&(lig.nnn||lig.nnnNabij)) w.push(lig.nnn?'ligt in het Natuurnetwerk':'buffer en verbinding met het Natuurnetwerk (binnen ca. 300 m)');
         if(lig.n2k&&b.id) w.push('ligt in Natura 2000');
         if(w.length) tot.winst.push(`${esc(p.naam||p.gewas||'Perceel '+(i+1))}: ${esc(w.join('; '))}`);
@@ -180,10 +184,10 @@ async function teken(){
     <p style="margin:4px 0"><b>Eco-punten per ha bedrijf:</b> ${perHa.map((v,j)=>`${DOELEN[j]} ${fmt(v,2)}`).join(' · ')}</p>${jaar}
     <p style="margin:4px 0"><b>Subsidiegat:</b> ${tot.gatBekend?(tot.gat>0?eur(tot.gat)+' per jaar te dekken uit andere bronnen (provincie, terreinbeheerder, gebiedsfonds, ketenpremie)':'geen tekort op de ingevulde percelen'):'vul bij een perceel de saldi in'}.</p>
     <p style="margin:8px 0 2px"><b>Wat wint de terreinbeheerder?</b></p>${tot.winst.length?`<ul style="margin:0;padding-left:18px">${tot.winst.map(w=>`<li>${w}</li>`).join('')}</ul>`:'<p class="s" style="margin:0">Nog geen maatregelen die aansluiten op leefgebied, Natuurnetwerk of Natura 2000.</p>'}
-    <p class="s" style="margin:8px 0 0">Bronnen: Natuurbeheerplan Flevoland 2026 (leefgebieden, doelsoorten), RVO eco-regeling (punten en waarde 2025), RVO eco-regeling 2027, PDOK (NNN, Natura 2000). ANLb-zoekgebied nu alleen voor Flevoland.</p></div>`;
+    <p class="s" style="margin:8px 0 0">Bronnen: natuurbeheerplannen 2026 van Flevoland, Groningen en Fryslân (doelsoorten: Flevoland), RVO eco-regeling (punten en waarde 2025), RVO eco-regeling 2027, PDOK (NNN, Natura 2000). ANLb-zoekgebied en ambitiekaart nu voor Flevoland, Groningen en Fryslân.</p></div>`;
 }
 document.addEventListener('nnl-bedrijf',()=>{clearTimeout(teken.t);teken.t=setTimeout(teken,300)});
 // Wacht tot de kaartlagen hun sublagen kennen (nodig voor de ligging)
 let n=0;const start=()=>{const ok=['nnn','n2k','flv'].every(id=>KT.LAYERS.find(d=>d.id===id)?.subs?.length);if(ok||n++>40) teken(); else setTimeout(start,250)};start();
-KT.simulatie={plan:()=>plan,ECO,BEHEER};
+KT.simulatie={plan:()=>plan,ECO,BEHEER,ligging,punt,gfi,laagVan,zet:(id,b)=>{plan.p[id]={...(plan.p[id]||{}),b};bewaar();teken()},LG,SOORT};
 }
