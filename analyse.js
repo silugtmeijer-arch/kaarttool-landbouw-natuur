@@ -49,7 +49,7 @@ const PLU_L=[['enkelbestemming','Bestemming'],['dubbelbestemming','Dubbelbestemm
 async function pluPunt(laag,p){
   const m=5,u=PLU+'?'+new URLSearchParams({service:'WMS',version:'1.3.0',request:'GetFeatureInfo',layers:laag,query_layers:laag,styles:'',crs:'EPSG:3857',
     bbox:[p[0]-m,p[1]-m,p[0]+m,p[1]+m].join(','),width:11,height:11,i:5,j:5,info_format:'application/json',feature_count:8});
-  try{const j=await (await fetch(u)).json();return (j.features||[]).map(f=>f.properties)}catch(e){return []}
+  try{const j=await (await fetch(u)).json();return (j.features||[]).filter(f=>!f.bbox||Math.abs(f.bbox[2]-f.bbox[0])<150000).map(f=>f.properties)}catch(e){return []}
 }
 async function plannen(pts){
   const sel=pts.length>4?[0,1,2,3].map(k=>pts[Math.floor(k*pts.length/4+pts.length/8)]):pts;
