@@ -60,6 +60,7 @@ let topo=null;
 // ---------- Verslag voor de percelen uit Mijn bedrijf (aangeroepen via KT.verslag) ----------
 let setSt=()=>{};
 map.doubleClickZoom.disable();
+KT.meetpunten=(rings,n)=>meetpunten(rings,n);
 function maat1(ll){const p=ll.map(q=>toRD(q.lng,q.lat));let a=0,o=0;for(let i=0;i<p.length;i++){const j=(i+1)%p.length;a+=p[i][0]*p[j][1]-p[j][0]*p[i][1];o+=Math.hypot(p[j][0]-p[i][0],p[j][1]-p[i][1])}return {ha:Math.abs(a)/2/1e4,km:o/1000}}
 const maat=rings=>rings.map(maat1).reduce((s,m)=>({ha:s.ha+m.ha,km:s.km+m.km}),{ha:0,km:0});
 
@@ -95,21 +96,20 @@ async function kaart(v,rings,laag){
   afwerking(ctx,v,rings);return canvasNaarPng(cv);
 }
 function binnen(p,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [xi,yi]=poly[i],[xj,yj]=poly[j];if(((yi>p[1])!==(yj>p[1]))&&(p[0]<(xj-xi)*(p[1]-yi)/(yj-yi)+xi))c=!c}return c}
-function meetpunten(v,rings,max=16){const R=rings.map(ll=>ll.map(q=>px(v,q))),pp=R.flat(),xs=pp.map(p=>p[0]),ys=pp.map(p=>p[1]);
-  // per ring minstens het middelpunt, daarna een raster binnen de ringen
-  const mid=R.map(r=>r.reduce((a,p)=>[a[0]+p[0]/r.length,a[1]+p[1]/r.length],[0,0]).map(Math.round)).filter(p=>R.some(r=>binnen(p,r)));
-  let best=[];
-  for(let n=4;n<40;n++){const out=[];const dx=(Math.max(...xs)-Math.min(...xs))/n,dy=(Math.max(...ys)-Math.min(...ys))/n;
-    for(let i=0;i<n;i++)for(let j=0;j<n;j++){const p=[Math.min(...xs)+dx*(i+.5),Math.min(...ys)+dy*(j+.5)];if(R.some(r=>binnen(p,r)))out.push(p.map(Math.round))}
-    best=out;if(out.length>=max)break}
-  const stap=Math.max(1,best.length/Math.max(1,max-mid.length));const rest=[];for(let k=0;k<best.length&&rest.length<max-mid.length;k+=stap)rest.push(best[Math.floor(k)]);
-  const out=[...mid,...rest].slice(0,Math.max(max,mid.length));
-  return out.length?out:[pp.reduce((a,p)=>[a[0]+p[0]/pp.length,a[1]+p[1]/pp.length],[0,0]).map(Math.round)]}
+// Meetpunten in mercator binnen de ringen van één perceel (raster, ca. n punten)
+function meetpunten(rings,n=16){const R=rings.map(ll=>ll.map(q=>ll2merc(q.lng,q.lat))),pp=R.flat(),xs=pp.map(p=>p[0]),ys=pp.map(p=>p[1]);
+  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);let best=[];
+  for(let k=4;k<60;k++){const out=[];const dx=(x1-x0)/k,dy=(y1-y0)/k;
+    for(let i=0;i<k;i++)for(let j=0;j<k;j++){const p=[x0+dx*(i+.5),y0+dy*(j+.5)];if(R.some(r=>binnen(p,r)))out.push(p)}
+    best=out;if(out.length>=n)break}
+  if(!best.length)best=[[(x0+x1)/2,(y0+y1)/2]];
+  const stap=best.length/n;return best.length<=n?best:Array.from({length:n},(_,i)=>best[Math.floor(i*stap)])}
 const SKIP=/(^|_)(gml_id|fid|id|objectid|uuid|identifier|localid|namespace|versionid|bbox|shape|geom|the_geom|beginlifespan|endlifespan|inspireid)$/i;
-const VAL=/^(GRAY_INDEX|value|waarde|Band1|pixel|PALETTE_INDEX)$/i;
+const VAL=/^(value_list|GRAY_INDEX|value|waarde|Band1|pixel|PALETTE_INDEX)$/i;
 const leeg=v=>v===null||v===''||v===undefined||(typeof v==='number'&&(v<=-9999||Math.abs(v)>1e20));
-async function gfi(url,layer,v,p){
-  try{const j=await (await fetch(wmsUrl(url,layer,v,{request:'GetFeatureInfo',query_layers:layer,i:p[0],j:p[1],info_format:'application/json',feature_count:1}))).json();
+async function gfi(url,layer,p){
+  const m=15,v={minx:p[0]-m,maxx:p[0]+m,miny:p[1]-m,maxy:p[1]+m,W:31,H:31};
+  try{const j=await (await fetch(wmsUrl(url,layer,v,{request:'GetFeatureInfo',query_layers:layer,i:15,j:15,info_format:'application/json',feature_count:1}))).json();
     const pr=j.features?.[0]?.properties;if(!pr)return null;const o={};for(const [k,x] of Object.entries(pr)){if(SKIP.test(k)||leeg(x)||typeof x==='object')continue;o[VAL.test(k)?'Waarde':k]=x}return Object.keys(o).length?o:null}catch(e){return null}}
 function samenvat(rs){
   const hit=rs.filter(Boolean),keys=[...new Set(hit.flatMap(Object.keys))].slice(0,8);
@@ -136,7 +136,9 @@ async function maakVerslag(opts){
   const D=await laadDocx();
   const {Document,Packer,Paragraph,TextRun,HeadingLevel,ImageRun,Table,TableRow,TableCell,WidthType,AlignmentType}=D;
   const naam=opts.naam||'Mijn bedrijf';
-  const v=maakView(ll),mp=meetpunten(v,rings,Math.min(30,Math.max(16,rings.length*2))),m=maat(rings);
+  const v=maakView(ll),m=maat(rings);
+  const percelen=opts.percelen||rings.map((r,i)=>({naam:'Perceel '+(i+1),rings:[r]}));
+  const mp=percelen.flatMap((pc,pi)=>meetpunten(pc.rings,16).map(p=>({p,pi})));
   const plaats=await plaatsnaam(ll);
   const datum=new Date().toLocaleDateString('nl-NL',{day:'numeric',month:'long',year:'numeric'});
   const B=[];let kaartNr=0,hNr=0;const mislukt=[];
@@ -154,7 +156,7 @@ async function maakVerslag(opts){
   const ankLagen=['ndep','ank','bodem2','dw'].map(id=>LAYERS.find(d=>d.id===id)).filter(d=>d&&d.subs?.length);
   const taken=[...kern.map(d=>({d,sub:d.cur})),...ankLagen.flatMap(d=>d.subs.map(sub=>({d,sub})))];
   let klaarN=0;setSt(`Kaartlagen bevragen op ${mp.length} meetpunten (0 van ${taken.length})...`);
-  const uit=await pool(taken,4,async t=>{const rs=await pool(mp,4,p=>gfi(t.d.url,t.sub.name,v,p));setSt(`Kaartlagen bevragen op ${mp.length} meetpunten (${++klaarN} van ${taken.length})...`);return {...t,s:samenvat(rs)}});
+  const uit=await pool(taken,3,async t=>{const rs=await pool(mp,6,q=>gfi(t.d.url,t.sub.name,q.p));t.per=percelen.map((_,pi)=>samenvat(rs.filter((x,k)=>mp[k].pi===pi)));setSt(`Kaartlagen bevragen op ${mp.length} meetpunten (${++klaarN} van ${taken.length})...`);return {...t,s:samenvat(rs)}});
   const R_=id=>uit.find(u=>u.d.id===id&&u.sub===u.d.cur);
   const ank=uit.filter(u=>ankLagen.includes(u.d));
   const waarde=s=>s.rows.find(r=>r[0]==='Waarde')?.[2];
@@ -187,7 +189,7 @@ async function maakVerslag(opts){
   setSt('Kaarten maken...');
   B.push(Hd('Bedrijf en werkwijze'));
   await kaartBlok(null,'Luchtfoto (PDOK, actueel) met de percelen in roze. Schaalbalk linksonder.');
-  B.push(P(`De percelen zijn in Natuurondernemer NL onder "Mijn bedrijf" aangeklikt, ingetekend of ingelezen. Voor elke kaartlaag zijn ${mp.length} punten binnen de percelen bevraagd (GetFeatureInfo), minstens een per perceel. De tabellen hieronder vatten samen wat de lagen op die punten zeggen. Kleine afwijkingen tussen de punten kunnen gemist zijn.`));
+  B.push(P(`De percelen zijn in Natuurondernemer NL onder "Mijn bedrijf" aangeklikt, ingetekend of ingelezen. Elke kaartlaag is per perceel bevraagd op ongeveer 16 punten in een regelmatig raster binnen het perceel (GetFeatureInfo), samen ${mp.length} punten. Per kaartlaag staat eerst het beeld voor het hele bedrijf en daarna per perceel. De tabellen hieronder vatten samen wat de lagen op die punten zeggen. Kleine afwijkingen tussen de punten kunnen gemist zijn.`));
 
   if(opts.extra){setSt('Percelen, kruidenrijk grasland en simulatie...');const ex=await opts.extra({Hd,P,PB,bullet,tabel,img,cap,hNr:()=>hNr});if(ex)B.push(...ex)}
 
@@ -203,7 +205,8 @@ async function maakVerslag(opts){
     else B.push(P('Legenda: te groot voor dit verslag; bekijk hem in Natuurondernemer NL.',{italics:true}));
     if(d.uitleg||INFO[d.cur.name])B.push(PB('Wat is dit?',INFO[d.cur.name]?.[1]||d.uitleg));
     if(u){B.push(PB('Wat zie je?',u.s.hit?`Op ${u.s.hit} van de ${u.s.n} meetpunten geeft deze laag gegevens.`:'Op geen van de meetpunten geeft deze laag gegevens.'));
-      if(u.s.rows.length)B.push(tabel(u.s.rows.map(r=>[r[0],r[1]]),['Kenmerk','Op de meetpunten']));}
+      if(u.s.rows.length)B.push(P('Hele bedrijf',{bold:true}),tabel(u.s.rows.map(r=>[r[0],r[1]]),['Kenmerk','Op de meetpunten']));
+      if(percelen.length>1&&u.s.hit)B.push(P('Per perceel',{bold:true}),tabel(percelen.map((pc,pi)=>{const ps=u.per[pi];return [pc.naam,ps.hit?ps.rows.slice(0,3).map(r=>(r[0]==='Waarde'?'':r[0]+': ')+r[1]).join(' | '):'geen gegevens']}),['Perceel','Op de meetpunten in het perceel']));}
   }
   // ecosysteemdiensten
   B.push(Hd(`${hNr}.${++nr} Stikstof, bodem en ecosysteemdiensten (RIVM)`,2));
@@ -212,7 +215,9 @@ async function maakVerslag(opts){
   B.push(P('Gemiddelde waarde op de meetpunten per kaart. Het zijn landelijke modelkaarten: gebruik ze als startpunt voor het gesprek, niet als meting op het perceel.'));
   B.push(tabel(ank.map(u=>{const w=waarde(u.s);const naamS=INFO[u.sub.name]?.[0]||u.sub.title;
     const txt=u.s.hit?(w!==undefined?(u.s.rows.find(r=>r[0]==='Waarde')[1]):u.s.rows.map(r=>r[1]).join('; ')):'geen data / niet in zone';
-    return [naamS,txt,w!==undefined&&DUID[u.sub.name]?DUID[u.sub.name](w):'']}),['Kaart','Op de meetpunten','Duiding']));
+    return [naamS,txt,w!==undefined&&DUID[u.sub.name]?DUID[u.sub.name](w):'']}),['Kaart','Op de meetpunten (hele bedrijf)','Duiding']));
+  if(percelen.length>1){const num=ank.filter(u=>waarde(u.s)!==undefined);if(num.length){B.push(P('Gemiddelde per perceel',{bold:true}));
+    B.push(tabel(num.map(u=>[INFO[u.sub.name]?.[0]||u.sub.title,...percelen.map((_,pi)=>{const w=waarde(u.per[pi]);return w!==undefined?nl(w):'-'})]),['Kaart',...percelen.map(pc=>pc.naam)]))}}
 
   // 4. Topotijdreis
   B.push(Hd('Topotijdreis: het bedrijf door de tijd'));
@@ -246,7 +251,7 @@ async function maakVerslag(opts){
   // 7. Bronnen
   B.push(Hd('Bronnen en beperkingen'));
   ['Gewaspercelen: RVO, BRP, via PDOK. Bodemkaart, grondwaterspiegeldiepte en geomorfologische kaart: Basisregistratie Ondergrond (BRO), via PDOK.','Hoogte: AHN, via PDOK. Luchtfoto: Beeldmateriaal Nederland, via PDOK. NNN: provincies, via PDOK. Natura 2000: RVO, via PDOK.','Stikstof, bodem, ecosysteemdiensten en drinkwater: RIVM, Atlas Natuurlijk Kapitaal.','Historische kaarten: Kadaster, via de Historische tijdreis-diensten van Esri Nederland (dezelfde kaarten als topotijdreis.nl).',
-   `Beperkingen: de analyse gebruikt ${mp.length} meetpunten; RIVM-lagen zijn landelijke modelkaarten; de stikstofkaart is oud (voor actuele cijfers: AERIUS). Eigendom, natuurbeheertypen en ANLb-gebieden zitten niet in deze lagen. De tekst is automatisch samengesteld en vraagt om eigen duiding.`].forEach(t=>B.push(bullet(t)));
+   `Beperkingen: de analyse gebruikt ongeveer 16 meetpunten per perceel (${mp.length} in totaal); RIVM-lagen zijn landelijke modelkaarten; de stikstofkaart is oud (voor actuele cijfers: AERIUS). Eigendom, natuurbeheertypen en ANLb-gebieden zitten niet in deze lagen. De tekst is automatisch samengesteld en vraagt om eigen duiding.`].forEach(t=>B.push(bullet(t)));
 
   setSt('Word-bestand maken...');
   const doc=new Document({creator:'Natuurondernemer NL (NNL)',title:'Bedrijfsanalyse '+naam,styles:{default:{document:{run:{font:'Calibri',size:22}}}},sections:[{children:B}]});

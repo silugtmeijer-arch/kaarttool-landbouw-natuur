@@ -28,24 +28,36 @@ const GT=['Ia','Ic','IIa','IIb','IIc','IIIa','IIIb','IVu','IVc','Vao','Vad','Vbo
 const gtVocht=gt=>!gt?null:/^I{1,2}[a-c]?$/.test(gt)?'nat':/^(III|IV)/.test(gt)?'vochtig':/^(V|VI)[a-z]/.test(gt)?'matig droog':'droog';
 const GVG={nat:'minder dan 40 cm',vochtig:'ca. 40 tot 80 cm','matig droog':'ca. 40 tot 140 cm',droog:'meer dan 140 cm'};
 
-async function gfiProps(id,re,ll){
-  const l=KT.simulatie.laagVan(id,re);if(!l) return null;
-  const p=KT.map.options.crs.project(ll),m=30;
-  const u=l.url+'?'+new URLSearchParams({service:'WMS',version:'1.3.0',request:'GetFeatureInfo',layers:l.naam,query_layers:l.naam,styles:'',crs:'EPSG:3857',
-    bbox:[p.x-m,p.y-m,p.x+m,p.y+m].join(','),width:61,height:61,i:30,j:30,info_format:'application/json',feature_count:1});
-  try{const j=await (await fetch(u)).json();return j.features?.[0]?.properties||{}}catch(e){return null}
-}
 const getal=o=>{if(!o) return null;const k=Object.keys(o).find(k=>/^(value_list|GRAY_INDEX|value|waarde|Band1|pixel)$/i.test(k));const v=parseFloat(k?o[k]:Object.values(o).find(v=>!isNaN(parseFloat(v))));return isFinite(v)&&v>-999&&v<1e30?v:null};
 const tekst=(o,re)=>{if(!o) return null;const k=Object.keys(o).find(k=>re.test(k));return k?o[k]:null};
 
+async function gfiMerc(l,p){
+  const m=15,u=l.url+'?'+new URLSearchParams({service:'WMS',version:'1.3.0',request:'GetFeatureInfo',layers:l.naam,query_layers:l.naam,styles:'',crs:'EPSG:3857',
+    bbox:[p[0]-m,p[1]-m,p[0]+m,p[1]+m].join(','),width:31,height:31,i:15,j:15,info_format:'application/json',feature_count:1});
+  try{const j=await (await fetch(u)).json();return j.features?.[0]?.properties||null}catch(e){return null}
+}
+// Alle ~16 meetpunten van een perceel voor één laag
+async function laagPunten(id,re,pts){const l=KT.simulatie.laagVan(id,re);if(!l) return [];
+  const out=[];for(let i=0;i<pts.length;i+=6) out.push(...await Promise.all(pts.slice(i,i+6).map(p=>gfiMerc(l,p))));return out}
+const modus=a=>{const c={};a.filter(x=>x!=null).forEach(x=>c[x]=(c[x]||0)+1);return Object.entries(c).sort((x,y)=>y[1]-x[1])};
+const pct=(n,t)=>Math.round(100*n/t)+'%';
+
 async function analyseer(p){
-  const S=KT.simulatie,lig=await S.ligging(p),ll=lig.ll||S.punt(p.geometry);
-  const [bodem,gvg,ahn]=await Promise.all([gfiProps('bodem',/soilarea/i,ll),gfiProps('gw',/-GT$/i,ll),gfiProps('ahn',/dtm/i,ll)]);
-  const code=tekst(bodem,/soilcode|bodemcode|code/i)||Object.values(bodem||{}).find(v=>typeof v==='string'&&/^[a-zA-Z]{1,4}\d{1,2}[A-Za-z]*$/.test(v))||null;
-  const naam=tekst(bodem,/soilname|name|omschrijving|naam/i);
-  const gi=getal(gvg),gt=gi?GT[Math.round(gi)-1]:null,vocht=gtVocht(gt);
-  const g=gt?'Gt '+gt+' ('+vocht+', GVG '+GVG[vocht]+' onder maaiveld)':null;
-  const groep=bodemGroep(code);let h=getal(ahn);if(h!=null) h=Math.round(h*100)/100;
+  const S=KT.simulatie,lig=await S.ligging(p);
+  const pts=KT.meetpunten?KT.meetpunten(ringen(p.geometry),16):[];
+  const [bod,gtv,ahv]=await Promise.all([laagPunten('bodem',/soilarea/i,pts),laagPunten('gw',/-GT$/i,pts),laagPunten('ahn',/dtm/i,pts)]);
+  const codeVan=o=>tekst(o,/soilcode|bodemcode|code/i)||Object.values(o||{}).find(v=>typeof v==='string'&&/^[a-zA-Z]{1,4}\d{1,2}[A-Za-z]*$/.test(v))||null;
+  const codes=modus(bod.map(codeVan)),nb=bod.filter(codeVan).length;
+  const code=codes[0]?.[0]||null;
+  const naam=tekst(bod.find(o=>codeVan(o)===code),/soilname|name|omschrijving|naam/i);
+  const bodemMix=codes.length>1?codes.slice(0,3).map(([c,n])=>c+' '+pct(n,nb)).join(', '):null;
+  const gts=modus(gtv.map(o=>{const i=getal(o);return i?GT[Math.round(i)-1]:null})),ng=gts.reduce((s,x)=>s+x[1],0);
+  const gt=gts[0]?.[0]||null,vocht=gtVocht(gt);
+  const g=gt?'Gt '+gt+' ('+vocht+', GVG '+GVG[vocht]+' onder maaiveld)'+(gts.length>1?'; op de meetpunten: '+gts.slice(0,3).map(([c,n])=>c+' '+pct(n,ng)).join(', '):''):null;
+  const hs=ahv.map(getal).filter(v=>v!=null);
+  let h=hs.length?Math.round(hs.reduce((a,b)=>a+b,0)/hs.length*100)/100:null;
+  const hRange=hs.length>1?[Math.min(...hs),Math.max(...hs)].map(v=>Math.round(v*100)/100):null;
+  const groep=bodemGroep(code);
   const gras=/gras/i.test(p.gewas||''),natuur=/natuur/i.test(p.gewas||'');
   const start=natuur?'3':gras?'0':'00';
   const doel=(lig.nnn||lig.nnnNabij||lig.ambitie)&&groep!=='klei'?'4':'3';
@@ -68,7 +80,7 @@ async function analyseer(p){
   else if(lig.ambitie===false) ligTxt.push('Ambitiekaart natuurbeheerplan: geen natuurambitie op dit perceel.');
   if(lig.nnn) ligTxt.push('Ligt in het Natuurnetwerk (NNN).'); else if(lig.nnnNabij) ligTxt.push('Ligt binnen ca. 300 m van het Natuurnetwerk: kansen voor buffer en verbinding.');
   if(lig.n2k) ligTxt.push('Ligt in Natura 2000.');
-  return {p,lig,code,naam,groep,g,vocht,h,start,doel,duur,stappen,ligTxt};
+  return {p,lig,code,naam,groep,g,vocht,h,hRange,bodemMix,n:pts.length,start,doel,duur,stappen,ligTxt};
 }
 
 // Venster
@@ -78,7 +90,8 @@ document.body.appendChild(dlg);
 const f2=v=>v.toLocaleString('nl-NL',{maximumFractionDigits:2});
 const pnaam=(p,i)=>p.naam||p.gewas||'Perceel '+(i+1);
 const vochtAdj={nat:'natte',vochtig:'vochtige','matig droog':'matig droge',droog:'droge'};
-const bodemTxt=r=>([r.code,r.naam].filter(Boolean).join(', ')||'onbekend')+(r.groep?' ('+r.groep+')':'');
+const bodemTxt=r=>([r.code,r.naam].filter(Boolean).join(', ')||'onbekend')+(r.groep?' ('+r.groep+')':'')+(r.bodemMix?'; op de meetpunten: '+r.bodemMix:'');
+const hoogteTxt=r=>r.h!=null?f2(r.h)+' m NAP gemiddeld'+(r.hRange?' ('+f2(r.hRange[0])+' tot '+f2(r.hRange[1])+')':''):'onbekend';
 const krgTxt=r=>`Van ${TYPE[r.start].naam} naar ${TYPE[r.doel].naam} (${TYPE[r.doel].soort}, ${TYPE[r.doel].ds} ton ds/ha). Ontwikkeltijd ${r.duur}. Zaadmengsel kiezen op ${r.groep||'bodem'}${r.vocht?' en '+vochtAdj[r.vocht]+' grond':' en vochttoestand'}.`;
 function overzicht(res){
   const tot=res.reduce((s,r)=>s+r.p.ha,0),cnt=f=>res.filter(f).length;
@@ -103,7 +116,7 @@ function toon(res){
       <tr><td style="color:var(--muted);width:38%">Huidig gebruik (BRP)</td><td>${esc(r.p.gewas||'onbekend')}</td></tr>
       <tr><td style="color:var(--muted)">Bodem</td><td>${esc(bodemTxt(r))}</td></tr>
       <tr><td style="color:var(--muted)">Grondwater (Gt)</td><td>${esc(r.g||'onbekend')}</td></tr>
-      <tr><td style="color:var(--muted)">Maaiveldhoogte</td><td>${r.h!=null?f2(r.h)+' m NAP':'onbekend'}</td></tr>
+      <tr><td style="color:var(--muted)">Maaiveldhoogte</td><td>${esc(hoogteTxt(r))}</td></tr>
       <tr><td style="color:var(--muted)">Ligging en beleid</td><td>${r.ligTxt.map(esc).join('<br>')}</td></tr>
       <tr><td style="color:var(--muted)">Kruidenrijk grasland</td><td>${esc(krgTxt(r))}</td></tr>
     </table>
@@ -112,7 +125,7 @@ function toon(res){
     <div class="rij" style="display:flex;gap:6px;margin-top:6px"><button type="button" class="licht azet" data-id="${esc(r.p.id)}" style="padding:4px 10px;font-size:12.5px;background:#fff;color:var(--acc);border:1px solid var(--acc)">Neem kruidenrijk grasland op in de simulatie</button></div></details>`).join('')}
   <p class="s">Het Word-verslag bevat dit alles plus per kaartlaag een kaart met legenda, de Topotijdreis, de simulatie, kansen en een gespreksagenda. Het maken duurt ongeveer een minuut.</p>
   <p class="s" id="astat" aria-live="polite"></p>
-  <p class="s">Bronnen: <a href="${BRON_KRG}" target="_blank" rel="noopener">Factsheet kruidenrijk grasland</a> (BoerenNatuur en collectieven, graslandtypen W. Schippers, 2022); PDOK (BRP, Bodemkaart, BRO grondwater, AHN, NNN, Natura 2000); natuurbeheerplannen 2026 van de provincie. Indicatief: modelkaarten en een punt per perceel, geen veldmeting.</p>
+  <p class="s">Bronnen: <a href="${BRON_KRG}" target="_blank" rel="noopener">Factsheet kruidenrijk grasland</a> (BoerenNatuur en collectieven, graslandtypen W. Schippers, 2022); PDOK (BRP, Bodemkaart, BRO grondwater, AHN, NNN, Natura 2000); natuurbeheerplannen 2026 van de provincie. Per perceel ca. 16 meetpunten op modelkaarten; indicatief, geen veldmeting.</p>
   <form method="dialog" style="justify-content:flex-end;gap:8px"><button type="button" id="aword">Maak Word-verslag</button><button class="licht" style="background:#fff;color:var(--acc);border:1px solid var(--acc)">Sluiten</button></form>`;
   dlg.querySelectorAll('.azet').forEach(b=>b.onclick=()=>{KT.simulatie.zet(b.dataset.id,'kruidengras');b.textContent='Opgenomen in de simulatie';b.disabled=true});
   dlg.querySelector('#aword').onclick=()=>word(res);
@@ -129,13 +142,13 @@ async function simulatieUitDom(){
 async function word(res){
   const btn=dlg.querySelector('#aword'),st=dlg.querySelector('#astat');btn.disabled=true;btn.textContent='Verslag maken...';
   const naam=KT.bedrijf.data.naam||'Mijn bedrijf',o=overzicht(res);
-  const rings=res.flatMap(r=>ringen(r.p.geometry));
+  const percelen=res.map((r,i)=>({naam:pnaam(r.p,i),rings:ringen(r.p.geometry)})).filter(x=>x.rings.length),rings=percelen.flatMap(x=>x.rings);
   try{
     const sim=await simulatieUitDom();
-    const uit=await KT.verslag({rings,naam,status:t=>st.textContent=t,extra:async({Hd,P,PB,bullet,tabel,hNr})=>{
+    const uit=await KT.verslag({rings,percelen,naam,status:t=>st.textContent=t,extra:async({Hd,P,PB,bullet,tabel,hNr})=>{
       const B=[];
       B.push(Hd('Percelen'));
-      B.push(P(`${res.length} ${res.length===1?'perceel':'percelen'}, samen ${f2(o.tot)} ha. Bodem, grondwater en hoogte zijn bepaald op een punt binnen elk perceel.`));
+      B.push(P(`${res.length} ${res.length===1?'perceel':'percelen'}, samen ${f2(o.tot)} ha. Bodem, grondwater en hoogte zijn bepaald op ongeveer 16 meetpunten binnen elk perceel: de meest voorkomende bodem en grondwatertrap, en de gemiddelde hoogte.`));
       B.push(tabel(res.map((r,i)=>[pnaam(r.p,i),r.p.gewas||'onbekend',f2(r.p.ha),bodemTxt(r),r.g||'onbekend',r.h!=null?f2(r.h):'onbekend']),['Perceel','Huidig gebruik (BRP)','ha','Bodem','Grondwater','Maaiveld (m NAP)']));
       B.push(PB('Ligging:',o.ligt.length?o.ligt.join(', ')+'.':'geen percelen in of bij Natuurnetwerk, ambitie of zoekgebied (voor zover bekend in de tool).'));
       B.push(Hd('Kruidenrijk grasland per perceel'));
