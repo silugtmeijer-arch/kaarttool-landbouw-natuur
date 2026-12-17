@@ -189,5 +189,5 @@ async function teken(){
 document.addEventListener('nnl-bedrijf',()=>{clearTimeout(teken.t);teken.t=setTimeout(teken,300)});
 // Wacht tot de kaartlagen hun sublagen kennen (nodig voor de ligging)
 let n=0;const start=()=>{const ok=['nnn','n2k','flv'].every(id=>KT.LAYERS.find(d=>d.id===id)?.subs?.length);if(ok||n++>40) teken(); else setTimeout(start,250)};start();
-KT.simulatie={plan:()=>plan,ECO,BEHEER,ligging,punt,gfi,laagVan,zet:(id,b)=>{plan.p[id]={...(plan.p[id]||{}),b};bewaar();teken()},LG,SOORT};
+KT.simulatie={teken,plan:()=>plan,ECO,BEHEER,ligging,punt,gfi,laagVan,zet:(id,b)=>{plan.p[id]={...(plan.p[id]||{}),b};bewaar();teken()},LG,SOORT};
 }
