@@ -45,6 +45,9 @@ button{font:inherit;padding:8px 12px;border:0;border-radius:6px;background:var(-
   <ul id="hits"></ul>
   <h2>Kaartlagen</h2>
   <div id="layers"></div>
+  <h2>Eigen kaartlaag toevoegen (WMS)</h2>
+  <p class="s">Bijvoorbeeld de beheertypenkaart uit het geoloket van je provincie. Plak de WMS-url.</p>
+  <form id="eigen" style="flex-wrap:wrap"><input type="search" id="wmsnaam" placeholder="Naam (optioneel)"><input type="search" id="wmsurl" placeholder="https://.../wms" required><button>Voeg toe</button></form>
   <h2>Informatie op klikpunt</h2>
   <div id="info"><p class="s">Klik op de kaart. Alleen lagen die aan staan worden bevraagd.</p></div>
   <p class="s">Bronnen: PDOK (Kadaster, RVO, BZK/BRO, Rijkswaterstaat, provincies). Open data.</p>
@@ -63,7 +66,9 @@ const LAYERS=[
  {id:'ahn',name:'Hoogte (AHN, maaiveld)',grp:'Abiotiek',url:P+'rws/ahn/wms/v1_0',pref:'dtm_05m',op:.7},
  {id:'fgr',name:'Fysisch-geografische regio\'s',grp:'Landschap',url:P+'rvo/fysisch-geografische-regios/wms/v1_0',op:.5},
  {id:'nnn',name:'Natuurnetwerk Nederland',grp:'Natuur',url:P+'provincies/natuurnetwerk-nederland/wms/v1_0',op:.5},
- {id:'n2k',name:'Natura 2000',grp:'Natuur',url:P+'rvo/natura2000/wms/v1_0',op:.5,on:true}
+ {id:'n2k',name:'Natura 2000',grp:'Natuur',url:P+'rvo/natura2000/wms/v1_0',op:.5,on:true},
+ {id:'alo',name:'Atlas Leefomgeving (RIVM): o.a. stikstof',grp:'Milieu',url:'https://data.rivm.nl/geo/alo/wms',op:.6,filter:'stikstof'},
+ {id:'ank',name:'Atlas Natuurlijk Kapitaal (RIVM)',grp:'Ecosysteemdiensten',url:'https://data.rivm.nl/geo/ank/wms',op:.6}
 ];
 const map=L.map('map',{zoomControl:true}).setView([52.53,5.62],14); // Flevopolder (BRP zichtbaar vanaf ca. 1:50.000)
 const brt=L.tileLayer(P+'brt/achtergrondkaart/wmts/v2_0/grijs/EPSG:3857/{z}/{x}/{y}.png',{maxZoom:19,maxNativeZoom:19,attribution:'Kadaster / PDOK'});
@@ -87,17 +92,18 @@ async function caps(url){
   }).filter(Boolean);
 }
 
-LAYERS.forEach(d=>{
+function addLayer(d){
   const el=document.createElement('div');el.className='lay';
   el.innerHTML=`<label><input type="checkbox" id="c-${d.id}"> ${esc(d.name)} <span class="grp">${esc(d.grp)}</span></label>
+  <input type="search" class="flt" placeholder="Filter sublagen" aria-label="Filter sublagen" style="display:none;width:100%;margin-top:6px;font-size:13px;padding:4px">
   <select id="s-${d.id}" aria-label="Sublaag"><option>laden...</option></select>
   <input type="range" id="o-${d.id}" min="0" max="1" step="0.05" value="${d.op}" aria-label="Transparantie">
   <div class="st" id="e-${d.id}"></div><img id="l-${d.id}" alt="Legenda">`;
   box.appendChild(el);
-  const cb=el.querySelector('input[type=checkbox]'),sel=el.querySelector('select'),rng=el.querySelector('input[type=range]'),leg=el.querySelector('img');
+  const cb=el.querySelector('input[type=checkbox]'),sel=el.querySelector('select'),rng=el.querySelector('input[type=range]'),leg=el.querySelector('img'),flt=el.querySelector('.flt');
   d.wms=null;d.subs=[];
   const make=()=>{
-    const s=d.subs[sel.selectedIndex]; if(!s) return;
+    const s=d.subs[+sel.value]; if(!s) return;
     if(d.wms) map.removeLayer(d.wms);
     d.cur=s;
     d.wms=L.tileLayer.wms(d.url,{layers:s.name,format:'image/png',transparent:true,version:'1.3.0',opacity:+rng.value,attribution:'PDOK'});
@@ -109,13 +115,24 @@ LAYERS.forEach(d=>{
   rng.oninput=()=>d.wms&&d.wms.setOpacity(+rng.value);
   caps(d.url).then(list=>{
     d.subs=list;
-    sel.innerHTML=list.map(s=>`<option>${esc(s.title)} (${esc(s.name)})</option>`).join('');
-    const i=list.findIndex(s=>s.name===d.pref); sel.selectedIndex=i<0?0:i;
+    const fill=q=>{q=(q||'').toLowerCase();sel.innerHTML=list.map((s,i)=>(!q||(s.title+' '+s.name).toLowerCase().includes(q))?`<option value="${i}">${esc(s.title)} (${esc(s.name)})</option>`:'').join('')};
+    if(list.length>15){flt.style.display='block';flt.value=d.filter||'';flt.oninput=()=>{fill(flt.value);make()}}
+    fill(list.length>15?d.filter:'');
+    if(!sel.options.length) fill('');
+    const i=list.findIndex(s=>s.name===d.pref); if(i>=0) sel.value=i;
     if(list.length<2) sel.style.display='none';
     if(d.on){cb.checked=true;el.classList.add('on')}
     make();
   }).catch(e=>{el.querySelector('#e-'+d.id).textContent='Dienst niet bereikbaar: '+e.message;sel.style.display='none'});
-});
+}
+LAYERS.forEach(addLayer);
+document.getElementById('eigen').onsubmit=e=>{
+  e.preventDefault();
+  const u=document.getElementById('wmsurl').value.trim().split('?')[0];
+  if(!/^https:\/\//.test(u)) return;
+  const d={id:'x'+LAYERS.length,name:document.getElementById('wmsnaam').value.trim()||u.replace(/^https:\/\//,''),grp:'Eigen',url:u,op:.6,on:true};
+  LAYERS.push(d);addLayer(d);e.target.reset();
+};
 
 // Klik: GetFeatureInfo op alle actieve lagen
 map.on('click',async ev=>{
