@@ -39,6 +39,11 @@ button{font:inherit;padding:8px 12px;border:0;border-radius:6px;background:var(-
 #info td{padding:3px 6px;border-bottom:1px solid var(--line);vertical-align:top}
 #info td:first-child{color:var(--muted);width:45%}
 @media(max-width:1000px){body{grid-template-columns:1fr;grid-template-rows:55vh auto auto;height:auto}#map{order:-1;height:55vh}aside,#rechts{border:0}}
+#hulpknop{background:#fff;color:var(--acc);border:1px solid var(--acc);padding:4px 10px;font-size:13px;margin:0 0 12px}
+dialog#hulp{max-width:560px;border:0;border-radius:10px;padding:20px 24px;box-shadow:0 10px 40px rgba(0,0,0,.25);font-size:14px}
+dialog#hulp h2{color:var(--ink);font-size:17px;margin:0 0 8px}dialog#hulp ol{padding-left:20px;margin:8px 0}dialog#hulp li{margin-bottom:6px}dialog::backdrop{background:rgba(0,0,0,.35)}
+#scr .rij{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}#scr button{padding:5px 10px;font-size:13px}#scr button.licht{background:#fff;color:var(--acc);border:1px solid var(--acc)}
+.hoek{background:#fff;border:2px solid var(--acc);border-radius:50%}
 </style>
 </head>
 <body>
@@ -46,16 +51,40 @@ button{font:inherit;padding:8px 12px;border:0;border-radius:6px;background:var(-
   <h1>Kaarttool landbouw en natuur</h1>
   <p class="s">Prototype. Open kaartlagen van PDOK over elkaar. Klik op de kaart voor perceelinformatie. Sommige lagen (zoals BRP) verschijnen pas als je ver genoeg inzoomt.</p>
   <p class="s"><a href="friesland-n2000.html">Analyse: Friese boerderijen bij Natura 2000-zones</a></p>
+  <button type="button" id="hulpknop">Hoe werkt het?</button>
   <form id="zoek"><input type="search" id="q" placeholder="Zoek adres of plaats"><button>Zoek</button></form>
   <ul id="hits"></ul>
   <h2>Kaartlagen</h2>
   <div id="layers"></div>
+  <h2>Screenshot over de kaart leggen</h2>
+  <div id="scr">
+    <p class="s">Bijvoorbeeld een schermafbeelding uit Google Maps waarin je een gebied hebt aangegeven. Zoom eerst de kaart naar ongeveer hetzelfde gebied. Het plaatje wordt dan over het huidige kaartbeeld gelegd. Sleep de twee hoekpunten om het precies passend te maken. Het plaatje blijft op je eigen computer en wordt nergens geüpload.</p>
+    <input type="file" id="scrfile" accept="image/*" hidden>
+    <div class="rij"><button type="button" id="scrkies">Kies screenshot</button></div>
+    <div id="scrctl" hidden>
+      <label class="s" style="display:block;margin:8px 0 0">Transparantie<input type="range" id="scrop" min="0" max="1" step="0.05" value="0.6" style="width:100%"></label>
+      <div class="rij"><button type="button" class="licht" id="scrhier">Leg op huidig beeld</button><button type="button" class="licht" id="scrhoek">Verberg hoekpunten</button><button type="button" class="licht" id="scrweg">Verwijder</button></div>
+    </div>
+  </div>
   <h2>Eigen kaartlaag toevoegen (WMS)</h2>
   <p class="s">Bijvoorbeeld de beheertypenkaart uit het geoloket van je provincie. Plak de WMS-url.</p>
   <form id="eigen" style="flex-wrap:wrap"><input type="search" id="wmsnaam" placeholder="Naam (optioneel)"><input type="search" id="wmsurl" placeholder="https://.../wms" required><button>Voeg toe</button></form>
   <p class="s">Bronnen: PDOK (Kadaster, RVO, BZK/BRO, Rijkswaterstaat, provincies). Open data.</p>
 </aside>
 <div id="map"></div>
+<dialog id="hulp">
+  <h2>Hoe werkt de kaarttool?</h2>
+  <p>Met deze kaart leg je open kaartlagen over landbouw, bodem, water en natuur over elkaar. Zo zie je per perceel wat er speelt en welke kansen er zijn. Handig als start voor een gesprek tussen boer en terreinbeheerder.</p>
+  <ol>
+    <li><b>Zoek een plek.</b> Typ een adres of plaats linksboven, of zoom en sleep de kaart.</li>
+    <li><b>Zet kaartlagen aan.</b> Vink links een laag aan. Bij sommige lagen kies je een onderdeel in het keuzemenu. Met de schuif maak je een laag doorzichtiger. Gewaspercelen verschijnen pas als je ver genoeg inzoomt.</li>
+    <li><b>Lees de legenda.</b> Rechts staat bij elke actieve laag wat de kleuren betekenen en waarom de laag ertoe doet.</li>
+    <li><b>Klik op een perceel.</b> Rechts zie je wat elke actieve laag over die plek zegt, plus een overzicht van ecosysteemdiensten met kansen. Klik een dienst open voor uitleg en "Toon op kaart".</li>
+    <li><b>Eigen materiaal toevoegen.</b> Leg een screenshot (bijvoorbeeld uit Google Maps) over de kaart, of plak de link van een kaartdienst (WMS) van bijvoorbeeld je provincie.</li>
+  </ol>
+  <p class="s">Let op: dit is een prototype. De kaarten komen uit open bronnen (PDOK, RIVM) en zijn deels modelkaarten. Gebruik ze als startpunt, niet als meting op perceelniveau.</p>
+  <form method="dialog" style="justify-content:flex-end"><button>Begrepen</button></form>
+</dialog>
 <aside id="rechts">
   <h2 style="margin-top:0">Op dit punt</h2>
   <div id="info"><p class="s">Klik op een locatie in de kaart. Je ziet dan per actieve laag wat die over deze plek zegt.</p></div>
@@ -248,6 +277,33 @@ document.getElementById('zoek').onsubmit=async e=>{
     if(!ul.children.length) ul.innerHTML='<li>Niets gevonden</li>';
   }catch(err){ul.innerHTML='<li>Zoeken mislukt</li>'}
 };
+// Hulp: "Hoe werkt het?" (eerste bezoek automatisch)
+const hulp=document.getElementById('hulp');
+document.getElementById('hulpknop').onclick=()=>hulp.showModal();
+try{if(!localStorage.getItem('kt-hulp')){hulp.showModal();localStorage.setItem('kt-hulp','1')}}catch(e){}
+
+// Screenshot (bv. Google Maps) als plaatje over de kaart, uitlijnen met twee hoekpunten
+{
+  const f=document.getElementById('scrfile'),ctl=document.getElementById('scrctl'),op=document.getElementById('scrop');
+  let ov=null,url=null,ratio=1,hoeken=[];
+  const ic=L.divIcon({className:'hoek',iconSize:[14,14]});
+  const zetHoeken=b=>{hoeken.forEach(m=>m.remove());
+    hoeken=[b.getNorthWest(),b.getSouthEast()].map(ll=>L.marker(ll,{draggable:true,icon:ic,title:'Sleep om uit te lijnen'}).addTo(map));
+    hoeken.forEach(m=>m.on('drag',()=>ov.setBounds(L.latLngBounds(hoeken[0].getLatLng(),hoeken[1].getLatLng()))));
+    document.getElementById('scrhoek').textContent='Verberg hoekpunten'};
+  const legHier=()=>{const v=map.getBounds(),sz=map.getSize();let w=sz.x*.9,h=w/ratio;if(h>sz.y*.9){h=sz.y*.9;w=h*ratio}
+    const c=map.latLngToContainerPoint(v.getCenter()),b=L.latLngBounds(map.containerPointToLatLng([c.x-w/2,c.y-h/2]),map.containerPointToLatLng([c.x+w/2,c.y+h/2]));
+    ov.setBounds(b);zetHoeken(b)};
+  document.getElementById('scrkies').onclick=()=>f.click();
+  f.onchange=()=>{const file=f.files[0];if(!file) return;if(url) URL.revokeObjectURL(url);url=URL.createObjectURL(file);
+    const img=new Image();img.onload=()=>{ratio=img.width/img.height;
+      if(ov) ov.setUrl(url); else ov=L.imageOverlay(url,map.getBounds(),{opacity:+op.value,interactive:false,zIndex:500}).addTo(map);
+      legHier();ctl.hidden=false};img.src=url;f.value=''};
+  op.oninput=()=>ov&&ov.setOpacity(+op.value);
+  document.getElementById('scrhier').onclick=()=>ov&&legHier();
+  document.getElementById('scrhoek').onclick=e=>{const zicht=hoeken[0]&&map.hasLayer(hoeken[0]);hoeken.forEach(m=>zicht?m.remove():m.addTo(map));e.target.textContent=zicht?'Toon hoekpunten':'Verberg hoekpunten'};
+  document.getElementById('scrweg').onclick=()=>{ov&&ov.remove();ov=null;hoeken.forEach(m=>m.remove());hoeken=[];if(url) URL.revokeObjectURL(url);url=null;ctl.hidden=true};
+}
 }
 </script>
 </body>
