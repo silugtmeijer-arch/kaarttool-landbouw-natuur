@@ -1,4 +1,4 @@
-<!doctype html><meta charset="utf-8"><title>probe</title><pre id=o style="white-space:pre-wrap"></pre><script>
+<!doctype html><meta charset="utf-8"><title>probe</title><pre id=o style="white-space:pre-wrap;font-size:11px"></pre><script>
 const o=document.getElementById('o');const log=s=>o.textContent+=s+'\n';
 const T='https://gegevensmagazijn.tweedekamer.nl/OData/v4/2.0/';
 const Z=['stikstof','mest','Natura 2000','natuur','landbouw','landelijk gebied','NPLG','GLB','gewasbescherming','agrari','veehouderij','derogatie','biodiversiteit','waterkwaliteit','boeren','Taskforce'];
@@ -9,9 +9,28 @@ const V={
  a3:T+"Activiteit?$top=3&$filter="+encodeURIComponent("Datum ge 2026-12-17 and Status ne 'Geannuleerd' and "+orf('Onderwerp',4)),
  a4:T+"Activiteit?$top=3&$filter="+encodeURIComponent("Datum ge 2026-12-17 and Soort ne 'Procedurevergadering' and "+orf('Onderwerp',4)),
  a5:T+"Activiteit?$top=3&$filter="+encodeURIComponent("Datum ge 2026-12-17 and "+orf('Onderwerp',8)),
+ a6:T+"Activiteit?$top=3&$orderby=Datum&$select=Nummer,Onderwerp&$filter="+encodeURIComponent("Datum ge 2026-12-17 and "+orf('Onderwerp',4)),
  z1:T+"Zaak?$top=3&$filter="+encodeURIComponent("GestartOp ge 2026-09-17 and "+orf('Onderwerp',16)),
  z2:T+"Zaak?$top=3&$filter="+encodeURIComponent("GestartOp ge 2026-09-17 and ("+orf('Onderwerp',8)+" or "+orf('Titel',8)+")"),
- z3:T+"Zaak?$top=3&$expand=Document($select=DocumentNummer,Soort;$top=1)&$filter="+encodeURIComponent("GestartOp ge 2026-09-17 and "+orf('Onderwerp',4)),
+ z3:T+"Zaak?$top=3&$expand=Document($select=DocumentNummer,Soort;$top=1)&$filter="+encodeURIComponent("GestartOp ge 2026-09-17 and Verwijderd eq false and "+orf('Onderwerp',4)),
 };
-(async()=>{for(const[k,u]of Object.entries(V)){try{const r=await fetch(u);const t=await r.text();log(k+' '+r.status+' '+(r.ok?'':t.slice(0,300)))}catch(e){log(k+' FOUT '+e.message)}}log('KLAAR')})();
+const RE=/beheer|ambitie|leefgebied|zoekgebied|anlb|agrarisch|natuurnetwerk|nnn|weidevogel|imna|snl|beheertype/i;
+async function caps(u){const r=await fetch(u+(u.includes('?')?'&':'?')+'service=WMS&request=GetCapabilities');if(!r.ok)throw new Error(r.status);
+ const x=new DOMParser().parseFromString(await r.text(),'text/xml');
+ return [...x.getElementsByTagName('Layer')].map(l=>{const n=[...l.children].find(c=>c.localName==='Name'),t=[...l.children].find(c=>c.localName==='Title');return n?n.textContent+' | '+(t?t.textContent:''):null}).filter(Boolean)}
+(async()=>{
+for(const[k,u]of Object.entries(V)){try{const r=await fetch(u);const t=await r.text();log(k+' '+r.status+' '+(r.ok?'':t.slice(0,300)))}catch(e){log(k+' FOUT '+e.message)}}
+log('=== CKAN');
+const wms=new Map();
+for(const q of ['natuurbeheerplan','beheertypenkaart','ambitiekaart natuur','agrarisch natuurbeheer leefgebied','natuurbeheer WMS']){
+ try{const r=await fetch('https://data.overheid.nl/data/api/3/action/package_search?rows=400&q='+encodeURIComponent(q));const j=await r.json();
+  log('q='+q+' n='+j.result.count);
+  for(const p of j.result.results){const org=(p.organization&&p.organization.title)||'';
+   for(const res of p.resources||[]){const u=res.url||'';if(/wms|mapserver|geoserver|ows/i.test(u)&&!/wfs|getfeature|rest\/services.*FeatureServer/i.test(u)){const b=u.split('?')[0];if(!wms.has(b))wms.set(b,{org,t:p.title})}}}
+ }catch(e){log('CKAN FOUT '+q+' '+e.message)}}
+log('WMS-bases: '+wms.size);
+for(const[b,v]of wms){log('# '+v.org+' :: '+v.t+'\n  '+b)}
+log('=== CAPS');
+await Promise.all([...wms.keys()].map(async b=>{try{const l=await caps(b);const m=l.filter(s=>RE.test(s));log('OK '+b+' ('+l.length+') '+m.slice(0,40).join(' ;; '))}catch(e){log('FOUT '+b+' '+e.message)}}));
+log('KLAAR')})();
 </script>
