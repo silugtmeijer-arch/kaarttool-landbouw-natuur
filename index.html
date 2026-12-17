@@ -27,7 +27,7 @@ button{font:inherit;padding:8px 12px;border:0;border-radius:6px;background:var(-
 .lay select,.lay input[type=range]{width:100%;margin-top:6px}
 .lay select{font-size:13px;padding:4px}
 .lay .st{font-size:12px;color:#a33}
-.lay img{max-width:100%;margin-top:6px;display:none}
+.lay img{max-width:100%;margin-top:6px;display:none}.lay img:not([src]){display:none!important}
 .lay.on img{display:block}
 #info{font-size:13px}
 #info table{width:100%;border-collapse:collapse;margin-bottom:10px}
@@ -102,7 +102,7 @@ function addLayer(d){
   <div class="st" id="e-${d.id}"></div><img id="l-${d.id}" alt="Legenda">`;
   box.appendChild(el);
   const cb=el.querySelector('input[type=checkbox]'),sel=el.querySelector('select'),rng=el.querySelector('input[type=range]'),leg=el.querySelector('img'),flt=el.querySelector('.flt');
-  d.wms=null;d.subs=[];
+  d.wms=null;d.subs=[];leg.onerror=()=>leg.removeAttribute('src');leg.onload=()=>leg.style.visibility='visible';
   const make=()=>{
     const s=d.subs[+sel.value]; if(!s) return;
     if(d.wms) map.removeLayer(d.wms);
