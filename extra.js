@@ -1,4 +1,4 @@
-// Topotijdreis-laag en Word-verslag per gebied.
+// Topotijdreis-laag en Word-verslag voor de percelen uit Mijn bedrijf.
 // Gebruikt window.KT (gezet in index.html): LAYERS, INFO, DUID, KANS, map, esc.
 (()=>{
 const {LAYERS,INFO,DUID,KANS,map,esc}=window.KT;
@@ -57,25 +57,11 @@ let topo=null;
   KT.topoLegend=()=>topo&&map.hasLayer(topo)?`<div class="lg"><h3>Topotijdreis ${esc(sel.value)}</h3><p>Topografische kaart zoals die in ${esc(sel.value)} beschikbaar was (Kadaster, dezelfde kaarten als topotijdreis.nl). Kies een ander jaar om te zien hoe het landschap veranderde: ontginning, verkaveling, bos, bebouwing en water. Sommige jaren tonen hetzelfde kaartblad, omdat er toen geen nieuwe kaart was.</p></div>`:'';
 }
 
-// ---------- Gebied aanwijzen ----------
-let pts=[],poly=null,line=null;
-const ui=document.getElementById('vsl');
-const st=document.getElementById('vstat');
-const setSt=t=>st.textContent=t;
-const redraw=()=>{line&&line.remove();line=null;if(pts.length&&!poly)line=L.polyline(pts,{color:'#d81b60',weight:3,dashArray:'6 4'}).addTo(map)};
-document.getElementById('vteken').onclick=()=>{wis();KT.drawing=true;map.getContainer().style.cursor='crosshair';setSt('Klik de hoekpunten van het gebied op de kaart. Klik op "Klaar" (of dubbelklik) als je rond bent.');document.getElementById('vklaar').hidden=false};
-const klaar=()=>{if(pts.length<3){setSt('Klik minstens 3 punten.');return}
-  KT.drawing=false;map.getContainer().style.cursor='';line&&line.remove();line=null;
-  poly=L.polygon(pts,{color:'#d81b60',weight:3,fill:false}).addTo(map);document.getElementById('vklaar').hidden=true;
-  const m=maat(pts);setSt(`Gebied: ca. ${nl(m.ha,1)} ha, omtrek ${nl(m.km,2)} km. Klik op "Maak verslag".`)};
-document.getElementById('vklaar').onclick=klaar;
-document.getElementById('vbeeld').onclick=()=>{wis();const b=map.getBounds().pad(-0.2);pts=[b.getNorthWest(),b.getNorthEast(),b.getSouthEast(),b.getSouthWest()];klaar()};
-function wis(){pts=[];poly&&poly.remove();poly=null;line&&line.remove();line=null;KT.drawing=false;map.getContainer().style.cursor='';document.getElementById('vklaar').hidden=true;setSt('')}
-document.getElementById('vwis').onclick=wis;
-map.on('click',e=>{if(!KT.drawing)return;pts.push(e.latlng);redraw()});
-map.on('dblclick',e=>{if(!KT.drawing)return;e.originalEvent.preventDefault();klaar()});
+// ---------- Verslag voor de percelen uit Mijn bedrijf (aangeroepen via KT.verslag) ----------
+let setSt=()=>{};
 map.doubleClickZoom.disable();
-function maat(ll){const p=ll.map(q=>toRD(q.lng,q.lat));let a=0,o=0;for(let i=0;i<p.length;i++){const j=(i+1)%p.length;a+=p[i][0]*p[j][1]-p[j][0]*p[i][1];o+=Math.hypot(p[j][0]-p[i][0],p[j][1]-p[i][1])}return {ha:Math.abs(a)/2/1e4,km:o/1000}}
+function maat1(ll){const p=ll.map(q=>toRD(q.lng,q.lat));let a=0,o=0;for(let i=0;i<p.length;i++){const j=(i+1)%p.length;a+=p[i][0]*p[j][1]-p[j][0]*p[i][1];o+=Math.hypot(p[j][0]-p[i][0],p[j][1]-p[i][1])}return {ha:Math.abs(a)/2/1e4,km:o/1000}}
+const maat=rings=>rings.map(maat1).reduce((s,m)=>({ha:s.ha+m.ha,km:s.km+m.km}),{ha:0,km:0});
 
 // ---------- Verslag ----------
 const W=900,H=640;
@@ -93,27 +79,32 @@ async function drawXYZ(ctx,v,urlFn){
   await Promise.all(jobs);
 }
 const wmsUrl=(url,layer,v,extra={})=>url+'?'+new URLSearchParams({service:'WMS',version:'1.3.0',styles:'',crs:'EPSG:3857',bbox:[v.minx,v.miny,v.maxx,v.maxy].join(','),width:v.W,height:v.H,layers:layer,...extra});
-function afwerking(ctx,v,ll){
-  ctx.save();ctx.lineJoin='round';const p=ll.map(q=>px(v,q));
-  for(const [c,w] of [['#fff',6],['#d81b60',3]]){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();p.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.stroke()}
+function afwerking(ctx,v,rings){
+  ctx.save();ctx.lineJoin='round';
+  for(const [c,w] of [['#fff',6],['#d81b60',3]]){ctx.strokeStyle=c;ctx.lineWidth=w;for(const ll of rings){const p=ll.map(q=>px(v,q));ctx.beginPath();p.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.stroke()}}
   const g=v.mpp*Math.cos(v.lat*Math.PI/180),want=W/5*g,mag=10**Math.floor(Math.log10(want)),len=[1,2,5,10].map(f=>f*mag).filter(x=>x<=want).pop()||mag,lp=len/g;
   ctx.fillStyle='rgba(255,255,255,.85)';ctx.fillRect(10,H-38,lp+20,28);ctx.fillStyle='#000';ctx.fillRect(20,H-18,lp,5);
   ctx.font='14px sans-serif';ctx.fillText(len>=1000?nl(len/1000)+' km':nl(len,0)+' m',22,H-22);
   ctx.restore();
 }
 async function canvasNaarPng(cv){const b=await new Promise((res,rej)=>{try{cv.toBlob(res,'image/jpeg',0.85)}catch(e){rej(e)}});return new Uint8Array(await b.arrayBuffer())}
-async function kaart(v,ll,laag){
+async function kaart(v,rings,laag){
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;const ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
   if(laag?.topo){ctx.globalAlpha=1;const n=await drawRD(ctx,v,laag.topo);if(!n)throw new Error('geen kaartbladen')}
   else{await drawXYZ(ctx,v,LUCHT);if(laag){ctx.fillStyle='rgba(255,255,255,.25)';ctx.fillRect(0,0,W,H);const im=await loadImg(wmsUrl(laag.url,laag.layer,v,{request:'GetMap',format:'image/png',transparent:'true'}));ctx.globalAlpha=0.75;ctx.drawImage(im,0,0,W,H);ctx.globalAlpha=1}}
-  afwerking(ctx,v,ll);return canvasNaarPng(cv);
+  afwerking(ctx,v,rings);return canvasNaarPng(cv);
 }
 function binnen(p,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [xi,yi]=poly[i],[xj,yj]=poly[j];if(((yi>p[1])!==(yj>p[1]))&&(p[0]<(xj-xi)*(p[1]-yi)/(yj-yi)+xi))c=!c}return c}
-function meetpunten(v,ll){const pp=ll.map(q=>px(v,q)),xs=pp.map(p=>p[0]),ys=pp.map(p=>p[1]);
-  for(let n=4;n<12;n++){const out=[];const dx=(Math.max(...xs)-Math.min(...xs))/n,dy=(Math.max(...ys)-Math.min(...ys))/n;
-    for(let i=0;i<n;i++)for(let j=0;j<n;j++){const p=[Math.min(...xs)+dx*(i+.5),Math.min(...ys)+dy*(j+.5)];if(binnen(p,pp))out.push(p.map(Math.round))}
-    if(out.length>=12)return out.slice(0,16)}
-  return [pp.reduce((a,p)=>[a[0]+p[0]/pp.length,a[1]+p[1]/pp.length],[0,0]).map(Math.round)]}
+function meetpunten(v,rings,max=16){const R=rings.map(ll=>ll.map(q=>px(v,q))),pp=R.flat(),xs=pp.map(p=>p[0]),ys=pp.map(p=>p[1]);
+  // per ring minstens het middelpunt, daarna een raster binnen de ringen
+  const mid=R.map(r=>r.reduce((a,p)=>[a[0]+p[0]/r.length,a[1]+p[1]/r.length],[0,0]).map(Math.round)).filter(p=>R.some(r=>binnen(p,r)));
+  let best=[];
+  for(let n=4;n<40;n++){const out=[];const dx=(Math.max(...xs)-Math.min(...xs))/n,dy=(Math.max(...ys)-Math.min(...ys))/n;
+    for(let i=0;i<n;i++)for(let j=0;j<n;j++){const p=[Math.min(...xs)+dx*(i+.5),Math.min(...ys)+dy*(j+.5)];if(R.some(r=>binnen(p,r)))out.push(p.map(Math.round))}
+    best=out;if(out.length>=max)break}
+  const stap=Math.max(1,best.length/Math.max(1,max-mid.length));const rest=[];for(let k=0;k<best.length&&rest.length<max-mid.length;k+=stap)rest.push(best[Math.floor(k)]);
+  const out=[...mid,...rest].slice(0,Math.max(max,mid.length));
+  return out.length?out:[pp.reduce((a,p)=>[a[0]+p[0]/pp.length,a[1]+p[1]/pp.length],[0,0]).map(Math.round)]}
 const SKIP=/(^|_)(gml_id|fid|id|objectid|uuid|identifier|localid|namespace|versionid|bbox|shape|geom|the_geom|beginlifespan|endlifespan|inspireid)$/i;
 const VAL=/^(GRAY_INDEX|value|waarde|Band1|pixel|PALETTE_INDEX)$/i;
 const leeg=v=>v===null||v===''||v===undefined||(typeof v==='number'&&(v<=-9999||Math.abs(v)>1e20));
@@ -131,34 +122,32 @@ function samenvat(rs){
 async function legenda(url){try{const b=await (await fetch(url)).blob();if(!b.type.startsWith('image'))return null;const bm=await createImageBitmap(b);
   const cv=document.createElement('canvas');cv.width=bm.width;cv.height=bm.height;const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,bm.width,bm.height);c.drawImage(bm,0,0);
   return {data:await canvasNaarPng(cv),w:bm.width,h:bm.height}}catch(e){return null}}
-async function plaatsnaam(ll){try{const c=ll.reduce((a,q)=>[a[0]+q.lat/ll.length,a[1]+q.lng/ll.length],[0,0]);
+async function plaatsnaam(ll){ll=ll.flat();try{const c=ll.reduce((a,q)=>[a[0]+q.lat/ll.length,a[1]+q.lng/ll.length],[0,0]);
   const j=await (await fetch(`https://api.pdok.nl/bzk/locatieserver/search/v3_1/reverse?lat=${c[0]}&lon=${c[1]}&rows=1&type=woonplaats`)).json();return j.response?.docs?.[0]?.weergavenaam||''}catch(e){return ''}}
 
 let docxLib=null;
 async function laadDocx(){if(window.docx)return window.docx;if(!docxLib)docxLib=new Promise((res,rej)=>{const s=document.createElement('script');s.src='lib/docx-8.5.0.umd.js';s.onload=()=>res(window.docx);s.onerror=()=>rej(new Error('Word-module niet geladen'));document.head.appendChild(s)});return docxLib}
 
-document.getElementById('vmaak').onclick=async()=>{
-  if(!poly){setSt('Wijs eerst een gebied aan.');return}
-  const knop=document.getElementById('vmaak');knop.disabled=true;
-  try{await maakVerslag(poly.getLatLngs()[0])}catch(e){console.error(e);setSt('Verslag maken mislukt: '+e.message)}finally{knop.disabled=false}
-};
+// opts: {rings:[[{lat,lng}...]], naam, status:fn(tekst), percelen:n, extra:async(H)=>{} (eigen hoofdstukken na 'Bedrijf en werkwijze')}
+KT.verslag=async opts=>{setSt=opts.status||(()=>{});try{return await maakVerslag(opts)}finally{setSt=()=>{}}};
 
-async function maakVerslag(ll){
+async function maakVerslag(opts){
+  const rings=opts.rings,ll=rings.flat();
   const D=await laadDocx();
   const {Document,Packer,Paragraph,TextRun,HeadingLevel,ImageRun,Table,TableRow,TableCell,WidthType,AlignmentType}=D;
-  const naam=document.getElementById('vnaam').value.trim()||'gebied';
-  const v=maakView(ll),mp=meetpunten(v,ll),m=maat(ll);
+  const naam=opts.naam||'Mijn bedrijf';
+  const v=maakView(ll),mp=meetpunten(v,rings,Math.min(30,Math.max(16,rings.length*2))),m=maat(rings);
   const plaats=await plaatsnaam(ll);
   const datum=new Date().toLocaleDateString('nl-NL',{day:'numeric',month:'long',year:'numeric'});
-  const B=[];let kaartNr=0;const mislukt=[];
+  const B=[];let kaartNr=0,hNr=0;const mislukt=[];
   const P=(t,o={})=>new Paragraph({children:[new TextRun({text:t,...o})],spacing:{after:120}});
   const PB=(label,t)=>new Paragraph({children:[new TextRun({text:label+' ',bold:true}),new TextRun(t)],spacing:{after:120}});
-  const Hd=(t,l=1)=>new Paragraph({text:t,heading:[HeadingLevel.HEADING_1,HeadingLevel.HEADING_2,HeadingLevel.HEADING_3][l-1],spacing:{before:240,after:120}});
+  const Hd=(t,l=1)=>new Paragraph({text:l===1&&!/^\d/.test(t)?(++hNr)+'. '+t:t,heading:[HeadingLevel.HEADING_1,HeadingLevel.HEADING_2,HeadingLevel.HEADING_3][l-1],spacing:{before:240,after:120}});
   const bullet=t=>new Paragraph({text:t,bullet:{level:0}});
   const img=(data,w,h)=>new Paragraph({children:[new ImageRun({data,transformation:{width:w,height:h}})]});
   const cap=t=>new Paragraph({children:[new TextRun({text:t,italics:true,size:18})],spacing:{after:160}});
   const tabel=(rows,kop)=>new Table({width:{size:100,type:WidthType.PERCENTAGE},rows:[...(kop?[new TableRow({tableHeader:true,children:kop.map(k=>new TableCell({children:[new Paragraph({children:[new TextRun({text:k,bold:true})]})],shading:{fill:'E8EFE9'}}))})]:[]),...rows.map(r=>new TableRow({children:r.map(c=>new TableCell({children:[new Paragraph(String(c))]}))}))]});
-  const kaartBlok=async(laag,bijschrift)=>{try{const d=await kaart(v,ll,laag);B.push(img(d,600,Math.round(600*H/W)),cap(`Kaart ${++kaartNr}. ${bijschrift}`));return true}catch(e){mislukt.push(bijschrift.split(/[.,(]/)[0]);B.push(P(`(Kaart niet beschikbaar: ${bijschrift})`,{italics:true}));return false}};
+  const kaartBlok=async(laag,bijschrift)=>{try{const d=await kaart(v,rings,laag);B.push(img(d,600,Math.round(600*H/W)),cap(`Kaart ${++kaartNr}. ${bijschrift}`));return true}catch(e){mislukt.push(bijschrift.split(/[.,(]/)[0]);B.push(P(`(Kaart niet beschikbaar: ${bijschrift})`,{italics:true}));return false}};
 
   // 1. lagen bemonsteren
   const kern=LAYERS.filter(d=>d.cur&&!['ank','bodem2','dw','ndep'].includes(d.id)&&(d.grp!=='Eigen'||(d.wms&&map.hasLayer(d.wms))));
@@ -178,34 +167,36 @@ async function maakVerslag(ll){
   const pct=s=>s?Math.round(100*s.hit/s.n):0;
 
   // Titel
-  B.push(new Paragraph({text:'Gebiedsanalyse '+naam,heading:HeadingLevel.TITLE}),
+  B.push(new Paragraph({text:'Bedrijfsanalyse '+naam,heading:HeadingLevel.TITLE}),
     P(`Kaartlagen en Topotijdreis · ${plaats?plaats+' · ':''}ca. ${nl(m.ha,1)} ha · ${datum}`,{color:'555555'}),
     P('Automatisch gemaakt met Natuurondernemer NL (NNL, prototype). Controleer de conclusies en vul de duiding aan.',{italics:true,color:'555555'}));
   // 1. Samenvatting
-  B.push(Hd('1. Samenvatting'));
-  const sam=[`Het gebied is ongeveer ${nl(m.ha,1)} ha groot (omtrek ${nl(m.km,2)} km)${plaats?` en ligt bij ${plaats}`:''}.`];
+  B.push(Hd('Samenvatting'));
+  const sam=[`Het bedrijf heeft ${rings.length} ${rings.length===1?'perceel':'percelen'} in de analyse, samen ongeveer ${nl(m.ha,1)} ha${plaats?`, bij ${plaats}`:''}.`];
   if(brp)sam.push(brp.hit?`${pct(brp)}% van de meetpunten ligt op een opgegeven landbouwperceel (BRP). Gewassen: ${gewas||cat}.`:'Op de meetpunten liggen geen opgegeven landbouwpercelen (BRP).');
   if(bod&&bod.hit)sam.push(`Bodem: ${(bod.rows.find(r=>/name|naam|omschrijving/i.test(r[0]))||bod.rows[0])[1]}.`);
   if(gw&&gw.hit&&/[a-z]/i.test((gw.rows.find(r=>/gt|trap|klasse/i.test(r[0]))||gw.rows[0])[1].replace(/\(\d+×\)/g,'')))sam.push(`Grondwatertrap: ${(gw.rows.find(r=>/gt|trap|klasse/i.test(r[0]))||gw.rows[0])[1]}.`);
   if(ahn&&waarde(ahn)!==undefined)sam.push(`Maaiveldhoogte gemiddeld ${nl(waarde(ahn))} m ten opzichte van NAP.`);
-  if(nnn)sam.push(nnn.hit?`${pct(nnn)}% van de meetpunten ligt in het Natuurnetwerk Nederland (NNN).`:'Het gebied ligt niet in het Natuurnetwerk Nederland (op de meetpunten).');
-  if(n2k)sam.push(n2k.hit?`${pct(n2k)}% van de meetpunten ligt in een Natura 2000-gebied.`:'Het gebied ligt niet in Natura 2000.');
+  if(nnn)sam.push(nnn.hit?`${pct(nnn)}% van de meetpunten ligt in het Natuurnetwerk Nederland (NNN).`:'De percelen liggen niet in het Natuurnetwerk Nederland (op de meetpunten).');
+  if(n2k)sam.push(n2k.hit?`${pct(n2k)}% van de meetpunten ligt in een Natura 2000-gebied.`:'De percelen liggen niet in Natura 2000.');
   if(dwIn.length)sam.push(`Drinkwaterbescherming: (deels) in ${dwIn.join(', ').toLowerCase()}.`);
   if(cb!==undefined)sam.push(`Koolstofbalans landbouwgrond gemiddeld ${nl(cb)} ton C/ha/jaar: ${DUID.altr_a06_ri_bodemcbalans(cb).toLowerCase()}.`);
   sam.forEach(t=>B.push(bullet(t)));
 
   // 2. Gebied en werkwijze
   setSt('Kaarten maken...');
-  B.push(Hd('2. Gebied en werkwijze'));
-  await kaartBlok(null,'Luchtfoto (PDOK, actueel) met het gebied in roze. Schaalbalk linksonder.');
-  B.push(P(`Het gebied is in Natuurondernemer NL aangewezen met ${ll.length} hoekpunten. Voor elke kaartlaag zijn ${mp.length} punten in een regelmatig raster binnen het gebied bevraagd (GetFeatureInfo). De tabellen hieronder vatten samen wat de lagen op die punten zeggen. Kleine afwijkingen tussen de punten kunnen gemist zijn.`));
+  B.push(Hd('Bedrijf en werkwijze'));
+  await kaartBlok(null,'Luchtfoto (PDOK, actueel) met de percelen in roze. Schaalbalk linksonder.');
+  B.push(P(`De percelen zijn in Natuurondernemer NL onder "Mijn bedrijf" aangeklikt, ingetekend of ingelezen. Voor elke kaartlaag zijn ${mp.length} punten binnen de percelen bevraagd (GetFeatureInfo), minstens een per perceel. De tabellen hieronder vatten samen wat de lagen op die punten zeggen. Kleine afwijkingen tussen de punten kunnen gemist zijn.`));
 
-  // 3. Per kaartlaag
-  B.push(Hd('3. Analyse per kaartlaag'));
+  if(opts.extra){setSt('Percelen, kruidenrijk grasland en simulatie...');const ex=await opts.extra({Hd,P,PB,bullet,tabel,img,cap,hNr:()=>hNr});if(ex)B.push(...ex)}
+
+  // Per kaartlaag
+  B.push(Hd('Analyse per kaartlaag'));
   let nr=0;
   for(const d of kern){
     const u=R_(d.id);setSt(`Kaart: ${d.name}...`);
-    B.push(Hd(`3.${++nr} ${d.name}`,2));
+    B.push(Hd(`${hNr}.${++nr} ${d.name}`,2));
     await kaartBlok({url:d.url,layer:d.cur.name},`${d.name}${d.subs.length>1?' ('+(INFO[d.cur.name]?.[0]||d.cur.title)+')':''}, over de luchtfoto.`);
     const lg=await legenda(KT.legUrl(d));
     if(lg&&lg.h<=1400){const w=Math.min(lg.w,420),h=Math.round(lg.h*w/lg.w);B.push(P('Legenda',{bold:true}),img(lg.data,w,Math.min(h,700)))}
@@ -215,7 +206,7 @@ async function maakVerslag(ll){
       if(u.s.rows.length)B.push(tabel(u.s.rows.map(r=>[r[0],r[1]]),['Kenmerk','Op de meetpunten']));}
   }
   // ecosysteemdiensten
-  B.push(Hd(`3.${++nr} Stikstof, bodem en ecosysteemdiensten (RIVM)`,2));
+  B.push(Hd(`${hNr}.${++nr} Stikstof, bodem en ecosysteemdiensten (RIVM)`,2));
   const ankKaart=LAYERS.find(d=>d.id==='ank');
   if(ankKaart?.cur)await kaartBlok({url:ankKaart.url,layer:ankKaart.cur.name},`${INFO[ankKaart.cur.name]?.[0]||ankKaart.cur.title} (RIVM, Atlas Natuurlijk Kapitaal).`);
   B.push(P('Gemiddelde waarde op de meetpunten per kaart. Het zijn landelijke modelkaarten: gebruik ze als startpunt voor het gesprek, niet als meting op het perceel.'));
@@ -224,17 +215,17 @@ async function maakVerslag(ll){
     return [naamS,txt,w!==undefined&&DUID[u.sub.name]?DUID[u.sub.name](w):'']}),['Kaart','Op de meetpunten','Duiding']));
 
   // 4. Topotijdreis
-  B.push(Hd('4. Topotijdreis: het gebied door de tijd'));
-  B.push(P('Historische topografische kaarten van het Kadaster (dezelfde kaarten als topotijdreis.nl), met het gebied in roze. Per jaar staat de meest recente kaart die toen beschikbaar was; daarom lijken sommige jaren op elkaar. Vul bij elke kaart zelf in wat je ziet.'));
+  B.push(Hd('Topotijdreis: het bedrijf door de tijd'));
+  B.push(P('Historische topografische kaarten van het Kadaster (dezelfde kaarten als topotijdreis.nl), met de percelen in roze. Per jaar staat de meest recente kaart die toen beschikbaar was; daarom lijken sommige jaren op elkaar. Vul bij elke kaart zelf in wat je ziet.'));
   const tj=[1900,1930,1950,1965,1975,1988,2000,2012,2016];let tn=0;
-  for(const j of tj){setSt(`Topotijdreis ${j}...`);B.push(Hd(`4.${++tn} ${j}`,2));if(await kaartBlok({topo:j},`Topotijdreis ${j}.`))B.push(PB('Wat zie je?','(vul aan)'))}
-  B.push(Hd(`4.${++tn} Nu: luchtfoto`,2),P('Zie kaart 1.'));
-  B.push(Hd(`4.${++tn} Tijdlijn`,2),tabel(tj.map(j=>[String(j),'']),['Jaar','Wat verandert er in het gebied?']));
+  for(const j of tj){setSt(`Topotijdreis ${j}...`);B.push(Hd(`${hNr}.${++tn} ${j}`,2));if(await kaartBlok({topo:j},`Topotijdreis ${j}.`))B.push(PB('Wat zie je?','(vul aan)'))}
+  B.push(Hd(`${hNr}.${++tn} Nu: luchtfoto`,2),P('Zie kaart 1.'));
+  B.push(Hd(`${hNr}.${++tn} Tijdlijn`,2),tabel(tj.map(j=>[String(j),'']),['Jaar','Wat verandert er in het gebied?']));
 
   // 5. Kansen
-  B.push(Hd('5. Kansen voor boer en beheerder'));
+  B.push(Hd('Kansen voor boer en beheerder'));
   const kansen=[];
-  if(nnn?.hit)kansen.push('Het gebied ligt (deels) in het NNN. Gewone intensivering ligt niet voor de hand; wel beheer dat de natuurdoelen dient, zoals extensieve begrazing, maaien en hooien, eventueel met een beheerovereenkomst.');
+  if(nnn?.hit)kansen.push('Het bedrijf ligt (deels) in het NNN. Gewone intensivering ligt niet voor de hand; wel beheer dat de natuurdoelen dient, zoals extensieve begrazing, maaien en hooien, eventueel met een beheerovereenkomst.');
   if(/natuur|gras/i.test(gewas+cat))kansen.push('Er is grasland of natuurterrein opgegeven: begrazing, maaien en afzet van maaisel (voer, strooisel, bodemverbeteraar) zijn concrete samenwerkingskansen.');
   if(dwIn.length)kansen.push('Door de drinkwaterbescherming zijn extensieve teelten, minder bemesting en natuurinclusieve randen extra waardevol; vraag naar vergoedingen via het drinkwaterbedrijf of de provincie.');
   if(n2k?.hit)kansen.push('In of bij Natura 2000 spelen stikstof en vergunningen. Extensivering of omschakeling kan hier gericht ondersteund worden; check de actuele regelingen.');
@@ -242,7 +233,7 @@ async function maakVerslag(ll){
   (kansen.length?kansen:['Geen specifieke kansen afgeleid; bespreek de kaarten met boer en beheerder.']).forEach(t=>B.push(bullet(t)));
 
   // 6. Gespreksagenda
-  B.push(Hd('6. Gespreksagenda boer en terreinbeheerder'));
+  B.push(Hd('Gespreksagenda boer en terreinbeheerder'));
   const ag=['Wie is eigenaar en wie is gebruiker van de grond? Eigendom is geen open data; controleer dit bij het Kadaster of de beheerder.'];
   if(nnn?.hit)ag.push('Welke natuurdoelen en beheertypen gelden volgens het natuurbeheerplan van de provincie, en past begrazing of maaibeheer daarbij?');
   if(brp?.hit)ag.push('Wie geeft de percelen nu op in het BRP, en is er ruimte voor andere afspraken (pacht, beheerovereenkomst, seizoenscontract)?');
@@ -253,16 +244,16 @@ async function maakVerslag(ll){
   ag.forEach(t=>B.push(bullet(t)));
 
   // 7. Bronnen
-  B.push(Hd('7. Bronnen en beperkingen'));
+  B.push(Hd('Bronnen en beperkingen'));
   ['Gewaspercelen: RVO, BRP, via PDOK. Bodemkaart, grondwaterspiegeldiepte en geomorfologische kaart: Basisregistratie Ondergrond (BRO), via PDOK.','Hoogte: AHN, via PDOK. Luchtfoto: Beeldmateriaal Nederland, via PDOK. NNN: provincies, via PDOK. Natura 2000: RVO, via PDOK.','Stikstof, bodem, ecosysteemdiensten en drinkwater: RIVM, Atlas Natuurlijk Kapitaal.','Historische kaarten: Kadaster, via de Historische tijdreis-diensten van Esri Nederland (dezelfde kaarten als topotijdreis.nl).',
    `Beperkingen: de analyse gebruikt ${mp.length} meetpunten; RIVM-lagen zijn landelijke modelkaarten; de stikstofkaart is oud (voor actuele cijfers: AERIUS). Eigendom, natuurbeheertypen en ANLb-gebieden zitten niet in deze lagen. De tekst is automatisch samengesteld en vraagt om eigen duiding.`].forEach(t=>B.push(bullet(t)));
 
   setSt('Word-bestand maken...');
-  const doc=new Document({creator:'Natuurondernemer NL (NNL)',title:'Gebiedsanalyse '+naam,styles:{default:{document:{run:{font:'Calibri',size:22}}}},sections:[{children:B}]});
+  const doc=new Document({creator:'Natuurondernemer NL (NNL)',title:'Bedrijfsanalyse '+naam,styles:{default:{document:{run:{font:'Calibri',size:22}}}},sections:[{children:B}]});
   const blob=await Packer.toBlob(doc);
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`Gebiedsanalyse_${naam.replace(/[^\w-]+/g,'_')}.docx`;document.body.appendChild(a);a.click();a.remove();
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`Bedrijfsanalyse_${naam.replace(/[^\w-]+/g,'_')}.docx`;document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),60000);
   setSt(`Klaar: ${a.download} is gedownload (${kaartNr} kaarten${mislukt.length?'; niet gelukt: '+mislukt.join(', '):''}).`);
-  const pv=document.getElementById('vprev');pv.hidden=false;pv.innerHTML='<summary>Samenvatting uit het verslag</summary><ul>'+sam.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>';
+  return {bestand:a.download,kaarten:kaartNr,mislukt,samenvatting:sam};
 }
 })();

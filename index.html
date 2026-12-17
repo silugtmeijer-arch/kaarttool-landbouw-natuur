@@ -55,19 +55,10 @@ dialog#hulp h2{color:var(--ink);font-size:17px;margin:0 0 8px}dialog#hulp ol{pad
   <ul id="hits"></ul>
   <h2>Kaartlagen</h2>
   <div id="layers"></div>
-  <h2>Mijn bedrijf</h2>
+  <h2>Mijn bedrijf: analyse en verslag</h2>
   <div id="bedrijf"></div>
   <h2>Simulatie beheer</h2>
   <div id="simulatie"></div>
-  <h2>Verslag maken (Word)</h2>
-  <div id="vsl">
-    <p class="s">Wijs een gebied aan en krijg een Word-verslag met per kaartlaag een kaart, legenda en wat de laag op meetpunten in het gebied zegt, plus Topotijdreis-kaarten, kansen en een gespreksagenda.</p>
-    <input type="search" id="vnaam" placeholder="Naam van het gebied" style="width:100%;font-size:14px;padding:6px;border:1px solid var(--line);border-radius:6px">
-    <div class="rij"><button type="button" id="vteken">Teken gebied</button><button type="button" class="licht" id="vklaar" hidden>Klaar</button><button type="button" class="licht" id="vbeeld">Neem kaartbeeld</button><button type="button" class="licht" id="vwis">Wis</button></div>
-    <div class="rij"><button type="button" id="vmaak">Maak verslag (Word)</button></div>
-    <p class="s" id="vstat" aria-live="polite" style="margin-top:6px"></p>
-    <details id="vprev" class="kd" hidden></details>
-  </div>
   <h2>Screenshot over de kaart leggen</h2>
   <div id="scr">
     <p class="s">Bijvoorbeeld een schermafbeelding uit Google Maps waarin je een gebied hebt aangegeven. Zoom eerst de kaart naar ongeveer hetzelfde gebied. Het plaatje wordt dan over het huidige kaartbeeld gelegd. Sleep de twee hoekpunten om het precies passend te maken. Het plaatje blijft op je eigen computer en wordt nergens geüpload.</p>
@@ -95,7 +86,7 @@ dialog#hulp h2{color:var(--ink);font-size:17px;margin:0 0 8px}dialog#hulp ol{pad
     <li><b>Kijk terug in de tijd.</b> Zet de Topotijdreis aan en kies een jaar om te zien hoe het gebied er vroeger uitzag.</li>
     <li><b>Zet je eigen bedrijf erin.</b> Onder "Mijn bedrijf" klik je je percelen aan op de gewaspercelenkaart, teken je ze in of laad je een bestand (GeoJSON of KML). Ze blijven in je eigen browser en je kunt ze exporteren.</li>
     <li><b>Simuleer beheer.</b> Onder "Simulatie beheer" kies je per perceel een maatregel. Je ziet of het past bij het natuurbeheerplan, ANLb en de eco-regeling, hoeveel eco-punten het oplevert, wat de terreinbeheerder wint en (als je saldi invult) hoe groot het subsidiegat is.</li>
-    <li><b>Maak een verslag.</b> Teken onder "Verslag maken" een gebied (klik de hoekpunten, dan "Klaar") en klik op "Maak verslag (Word)". Je krijgt een Word-bestand met kaarten, legenda's, Topotijdreis, kansen en een gespreksagenda. Het maken duurt ongeveer een minuut.</li>
+    <li><b>Analyseer je bedrijf en maak een verslag.</b> Klik onder "Mijn bedrijf" op "Analyseer mijn bedrijf". Je ziet per perceel bodem, grondwater, ligging en hoe het naar kruidenrijk grasland kan. Met "Maak Word-verslag" krijg je één Word-bestand met de percelen, kruidenrijk grasland, de simulatie, per kaartlaag een kaart met legenda, de Topotijdreis, kansen en een gespreksagenda. Wil je een stuk natuur of een ander gebied analyseren? Teken het dan in als perceel.</li>
     <li><b>Eigen materiaal toevoegen.</b> Leg een screenshot (bijvoorbeeld uit Google Maps) over de kaart, of plak de link van een kaartdienst (WMS) van bijvoorbeeld je provincie.</li>
   </ol>
   <p class="s">Let op: dit is een prototype. De kaarten komen uit open bronnen (PDOK, RIVM) en zijn deels modelkaarten. Gebruik ze als startpunt, niet als meting op perceelniveau.</p>
@@ -332,9 +323,9 @@ window.KT=Object.assign(window.KT||{},{LAYERS,INFO,DUID,KANS,map,esc,legUrl,rend
 }
 </script>
 <script src="lib/proj4.js"></script>
-<script src="extra.js?v=5"></script><script src="visie.js?v=2"></script>
+<script src="extra.js?v=6"></script><script src="visie.js?v=2"></script>
 <script src="bedrijf.js?v=2"></script>
-<script src="sim.js?v=2"></script>
-<script src="analyse.js?v=2"></script>
+<script src="sim.js?v=3"></script>
+<script src="analyse.js?v=3"></script>
 </body>
 </html>

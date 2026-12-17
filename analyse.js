@@ -75,69 +75,101 @@ async function analyseer(p){
 const dlg=document.createElement('dialog');dlg.id='analyse';
 dlg.style.cssText='max-width:820px;width:92vw;border:0;border-radius:10px;padding:20px 24px;box-shadow:0 10px 40px rgba(0,0,0,.25);font-size:14px';
 document.body.appendChild(dlg);
-let laatste=null;
+const f2=v=>v.toLocaleString('nl-NL',{maximumFractionDigits:2});
+const pnaam=(p,i)=>p.naam||p.gewas||'Perceel '+(i+1);
+const vochtAdj={nat:'natte',vochtig:'vochtige','matig droog':'matig droge',droog:'droge'};
+const bodemTxt=r=>([r.code,r.naam].filter(Boolean).join(', ')||'onbekend')+(r.groep?' ('+r.groep+')':'');
+const krgTxt=r=>`Van ${TYPE[r.start].naam} naar ${TYPE[r.doel].naam} (${TYPE[r.doel].soort}, ${TYPE[r.doel].ds} ton ds/ha). Ontwikkeltijd ${r.duur}. Zaadmengsel kiezen op ${r.groep||'bodem'}${r.vocht?' en '+vochtAdj[r.vocht]+' grond':' en vochttoestand'}.`;
+function overzicht(res){
+  const tot=res.reduce((s,r)=>s+r.p.ha,0),cnt=f=>res.filter(f).length;
+  const per={};res.forEach(r=>{const k=r.p.gewas||'Onbekend';per[k]=(per[k]||0)+r.p.ha});
+  const ligt=[];
+  const nN=cnt(r=>r.lig.nnn),nB=cnt(r=>!r.lig.nnn&&r.lig.nnnNabij),nA=cnt(r=>r.lig.ambitie),nZ=cnt(r=>r.lig.zg&&Object.values(r.lig.zg).some(Boolean)),n2=cnt(r=>r.lig.n2k);
+  if(nN) ligt.push(`${nN} in het Natuurnetwerk`);if(nB) ligt.push(`${nB} binnen ca. 300 m van het Natuurnetwerk`);
+  if(nA) ligt.push(`${nA} met een natuurambitie in het natuurbeheerplan`);if(nZ) ligt.push(`${nZ} in een ANLb-zoekgebied`);if(n2) ligt.push(`${n2} in Natura 2000`);
+  const doel={};res.forEach(r=>{doel[r.doel]=(doel[r.doel]||0)+r.p.ha});
+  return {tot,per,ligt,doel};
+}
 function toon(res){
-  const naam=KT.bedrijf.data.naam||'Mijn bedrijf',tot=res.reduce((s,r)=>s+r.p.ha,0);
-  dlg.innerHTML=`<h2 style="color:var(--ink);font-size:18px;margin:0 0 4px">Perceelanalyse: ${esc(naam)}</h2>
-  <p class="s">${res.length} ${res.length===1?'perceel':'percelen'}, ${tot.toLocaleString('nl-NL',{maximumFractionDigits:2})} ha. Uitgangspunt: ontwikkeling naar kruidenrijk grasland (graslandtypen en beheer volgens Wim Schippers).</p>
-  ${res.map((r,i)=>`<div class="lay" style="font-size:13px"><h3 style="font-size:15px;margin:0 0 6px">${esc(r.p.naam||r.p.gewas||'Perceel '+(i+1))} <span class="s" style="font-weight:400">${r.p.ha.toLocaleString('nl-NL',{maximumFractionDigits:2})} ha${r.lig.prov?' \u00b7 '+esc(r.lig.prov):''}</span></h3>
-    <table style="width:100%;border-collapse:collapse;margin-bottom:6px">
+  const naam=KT.bedrijf.data.naam||'Mijn bedrijf',o=overzicht(res);
+  dlg.innerHTML=`<h2 style="color:var(--ink);font-size:18px;margin:0 0 4px">Bedrijfsanalyse: ${esc(naam)}</h2>
+  <p class="s">${res.length} ${res.length===1?'perceel':'percelen'}, ${f2(o.tot)} ha. Uitgangspunt: ontwikkeling naar kruidenrijk grasland (graslandtypen en beheer volgens Wim Schippers).</p>
+  <div class="lay" style="font-size:13px"><h3 style="font-size:15px;margin:0 0 6px">Het bedrijf als geheel</h3>
+    <p style="margin:0 0 4px"><b>Gewassen:</b> ${Object.entries(o.per).sort((a,b)=>b[1]-a[1]).map(([g,h])=>esc(g)+' '+f2(h)+' ha').join(' · ')}</p>
+    <p style="margin:0 0 4px"><b>Ligging:</b> ${o.ligt.length?esc(o.ligt.join(', '))+'.':'geen percelen in of bij Natuurnetwerk, ambitie of zoekgebied (voor zover bekend in de tool).'}</p>
+    <p style="margin:0"><b>Kruidenrijk grasland haalbaar:</b> ${Object.entries(o.doel).map(([t,h])=>esc(TYPE[t].naam)+' op '+f2(h)+' ha').join(' · ')}.</p></div>
+  ${res.map((r,i)=>`<details class="lay" style="font-size:13px"><summary style="cursor:pointer"><b>${esc(pnaam(r.p,i))}</b> <span class="s" style="font-weight:400">${f2(r.p.ha)} ha${r.lig.prov?' \u00b7 '+esc(r.lig.prov):''} \u00b7 naar ${esc(TYPE[r.doel].naam)}</span></summary>
+    <table style="width:100%;border-collapse:collapse;margin:6px 0">
       <tr><td style="color:var(--muted);width:38%">Huidig gebruik (BRP)</td><td>${esc(r.p.gewas||'onbekend')}</td></tr>
-      <tr><td style="color:var(--muted)">Bodem</td><td>${esc([r.code,r.naam].filter(Boolean).join(', ')||'onbekend')}${r.groep?' ('+r.groep+')':''}</td></tr>
-      <tr><td style="color:var(--muted)">Grondwater (Gt)</td><td>${r.g||'onbekend'}</td></tr>
-      <tr><td style="color:var(--muted)">Maaiveldhoogte</td><td>${r.h!=null?r.h.toLocaleString('nl-NL',{maximumFractionDigits:2})+' m NAP':'onbekend'}</td></tr>
+      <tr><td style="color:var(--muted)">Bodem</td><td>${esc(bodemTxt(r))}</td></tr>
+      <tr><td style="color:var(--muted)">Grondwater (Gt)</td><td>${esc(r.g||'onbekend')}</td></tr>
+      <tr><td style="color:var(--muted)">Maaiveldhoogte</td><td>${r.h!=null?f2(r.h)+' m NAP':'onbekend'}</td></tr>
       <tr><td style="color:var(--muted)">Ligging en beleid</td><td>${r.ligTxt.map(esc).join('<br>')}</td></tr>
-      <tr><td style="color:var(--muted)">Kruidenrijk grasland</td><td>Van <b>${TYPE[r.start].naam}</b> naar <b>${TYPE[r.doel].naam}</b> (${TYPE[r.doel].soort}, ${TYPE[r.doel].ds} ton ds/ha). Ontwikkeltijd ${r.duur}. Zaadmengsel kiezen op ${r.groep||'bodem'}${r.vocht?' en '+{nat:'natte',vochtig:'vochtige','matig droog':'matig droge',droog:'droge'}[r.vocht]+' grond':' en vochttoestand'}.</td></tr>
+      <tr><td style="color:var(--muted)">Kruidenrijk grasland</td><td>${esc(krgTxt(r))}</td></tr>
     </table>
     <ol style="margin:0 0 6px;padding-left:20px">${r.stappen.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>
     <p class="s" style="margin:0">Opbrengst daalt van meer dan 10 naar ${TYPE[r.doel].ds} ton ds/ha; voederwaarde 500-800 VEM/kg ds. Bij melkkoeien tot ca. 25% van het rantsoen blijft de melkproductie vrijwel gelijk.</p>
-    <div class="rij" style="display:flex;gap:6px;margin-top:6px"><button type="button" class="licht azet" data-id="${esc(r.p.id)}" style="padding:4px 10px;font-size:12.5px;background:#fff;color:var(--acc);border:1px solid var(--acc)">Neem kruidenrijk grasland op in de simulatie</button></div></div>`).join('')}
+    <div class="rij" style="display:flex;gap:6px;margin-top:6px"><button type="button" class="licht azet" data-id="${esc(r.p.id)}" style="padding:4px 10px;font-size:12.5px;background:#fff;color:var(--acc);border:1px solid var(--acc)">Neem kruidenrijk grasland op in de simulatie</button></div></details>`).join('')}
+  <p class="s">Het Word-verslag bevat dit alles plus per kaartlaag een kaart met legenda, de Topotijdreis, de simulatie, kansen en een gespreksagenda. Het maken duurt ongeveer een minuut.</p>
+  <p class="s" id="astat" aria-live="polite"></p>
   <p class="s">Bronnen: <a href="${BRON_KRG}" target="_blank" rel="noopener">Factsheet kruidenrijk grasland</a> (BoerenNatuur en collectieven, graslandtypen W. Schippers, 2022); PDOK (BRP, Bodemkaart, BRO grondwater, AHN, NNN, Natura 2000); natuurbeheerplannen 2026 van de provincie. Indicatief: modelkaarten en een punt per perceel, geen veldmeting.</p>
-  <form method="dialog" style="justify-content:flex-end;gap:8px"><button type="button" id="aword" class="licht" style="background:#fff;color:var(--acc);border:1px solid var(--acc)">Download als Word</button><button>Sluiten</button></form>`;
+  <form method="dialog" style="justify-content:flex-end;gap:8px"><button type="button" id="aword">Maak Word-verslag</button><button class="licht" style="background:#fff;color:var(--acc);border:1px solid var(--acc)">Sluiten</button></form>`;
   dlg.querySelectorAll('.azet').forEach(b=>b.onclick=()=>{KT.simulatie.zet(b.dataset.id,'kruidengras');b.textContent='Opgenomen in de simulatie';b.disabled=true});
   dlg.querySelector('#aword').onclick=()=>word(res);
   if(!dlg.open) dlg.showModal();
 }
+const ringen=g=>!g?[]:(g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[]).map(p=>p[0].map(([lng,lat])=>({lat,lng}))).filter(r=>r.length>=3);
+async function simulatieUitDom(){
+  try{await KT.simulatie.teken()}catch(e){}
+  const rows=[...document.querySelectorAll('#slijst .lay')].map(el=>{const sel=el.querySelector('select');if(!sel||!sel.value) return null;
+    return {naam:el.querySelector('b')?.textContent||'',beheer:sel.options[sel.selectedIndex].text,toets:[...el.querySelectorAll('li')].map(li=>li.textContent.trim()),eco:[...el.querySelectorAll(':scope > p')].map(p=>p.textContent.trim()).filter(Boolean)}}).filter(Boolean);
+  const tot=[...document.querySelectorAll('#stotaal p, #stotaal li')].map(p=>p.textContent.trim()).filter(t=>t&&!/^Bronnen:/.test(t));
+  return {rows,tot};
+}
 async function word(res){
-  const btn=dlg.querySelector('#aword');btn.textContent='Word maken...';
+  const btn=dlg.querySelector('#aword'),st=dlg.querySelector('#astat');btn.disabled=true;btn.textContent='Verslag maken...';
+  const naam=KT.bedrijf.data.naam||'Mijn bedrijf',o=overzicht(res);
+  const rings=res.flatMap(r=>ringen(r.p.geometry));
   try{
-    const D=window.docx||await new Promise((ok,nee)=>{const s=document.createElement('script');s.src='lib/docx-8.5.0.umd.js';s.onload=()=>ok(window.docx);s.onerror=nee;document.head.appendChild(s)});
-    const {Document,Packer,Paragraph,TextRun,HeadingLevel,Table,TableRow,TableCell,WidthType}=D;
-    const naam=KT.bedrijf.data.naam||'Mijn bedrijf';
-    const rij=(a,b)=>new TableRow({children:[new TableCell({width:{size:30,type:WidthType.PERCENTAGE},children:[new Paragraph({children:[new TextRun({text:a,bold:true})]})]}),new TableCell({width:{size:70,type:WidthType.PERCENTAGE},children:String(b).split('\n').map(t=>new Paragraph(t))})]});
-    const kids=[new Paragraph({text:'Perceelanalyse: '+naam,heading:HeadingLevel.TITLE}),
-      new Paragraph('Uitgangspunt: ontwikkeling naar kruidenrijk grasland, met graslandtypen en ontwikkelbeheer volgens Wim Schippers. Gemaakt met Natuurondernemer NL. Indicatief, geen veldmeting.')];
-    res.forEach((r,i)=>{
-      kids.push(new Paragraph({text:`${r.p.naam||r.p.gewas||'Perceel '+(i+1)} (${r.p.ha.toLocaleString('nl-NL',{maximumFractionDigits:2})} ha)`,heading:HeadingLevel.HEADING_1}));
-      kids.push(new Table({width:{size:100,type:WidthType.PERCENTAGE},rows:[
-        rij('Huidig gebruik (BRP)',r.p.gewas||'onbekend'),rij('Provincie',r.lig.prov||'onbekend'),
-        rij('Bodem',[r.code,r.naam].filter(Boolean).join(', ')+(r.groep?' ('+r.groep+')':'')||'onbekend'),
-        rij('Grondwater (Gt)',r.g||'onbekend'),
-        rij('Maaiveldhoogte',r.h!=null?r.h.toFixed(2)+' m NAP':'onbekend'),
-        rij('Ligging en beleid',r.ligTxt.join('\n')),
-        rij('Kruidenrijk grasland',`Van ${TYPE[r.start].naam} naar ${TYPE[r.doel].naam} (${TYPE[r.doel].soort}, ${TYPE[r.doel].ds} ton ds/ha). Ontwikkeltijd ${r.duur}.`)]}));
-      kids.push(new Paragraph({text:'Ontwikkelbeheer',heading:HeadingLevel.HEADING_2}));
-      r.stappen.forEach((s,j)=>kids.push(new Paragraph(`${j+1}. ${s}`)));
-    });
-    kids.push(new Paragraph({text:'Bronnen',heading:HeadingLevel.HEADING_1}));
-    kids.push(new Paragraph('Factsheet kruidenrijk grasland, BoerenNatuur en agrarische collectieven, met graslandtypen van W. Schippers (Aardewerk Advies), 2022: '+BRON_KRG));
-    kids.push(new Paragraph('PDOK: BRP gewaspercelen, Bodemkaart 1:50.000, BRO grondwaterspiegeldiepte, AHN, Natuurnetwerk Nederland, Natura 2000. Natuurbeheerplannen 2026 van de provincies.'));
-    const blob=await Packer.toBlob(new Document({sections:[{children:kids}]}));
-    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Perceelanalyse_'+(naam.replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_')||'bedrijf')+'.docx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
-    btn.textContent='Download als Word';
-  }catch(e){btn.textContent='Word maken mislukt'}
+    const sim=await simulatieUitDom();
+    const uit=await KT.verslag({rings,naam,status:t=>st.textContent=t,extra:async({Hd,P,PB,bullet,tabel,hNr})=>{
+      const B=[];
+      B.push(Hd('Percelen'));
+      B.push(P(`${res.length} ${res.length===1?'perceel':'percelen'}, samen ${f2(o.tot)} ha. Bodem, grondwater en hoogte zijn bepaald op een punt binnen elk perceel.`));
+      B.push(tabel(res.map((r,i)=>[pnaam(r.p,i),r.p.gewas||'onbekend',f2(r.p.ha),bodemTxt(r),r.g||'onbekend',r.h!=null?f2(r.h):'onbekend']),['Perceel','Huidig gebruik (BRP)','ha','Bodem','Grondwater','Maaiveld (m NAP)']));
+      B.push(PB('Ligging:',o.ligt.length?o.ligt.join(', ')+'.':'geen percelen in of bij Natuurnetwerk, ambitie of zoekgebied (voor zover bekend in de tool).'));
+      B.push(Hd('Kruidenrijk grasland per perceel'));
+      B.push(P('Uitgangspunt is de ontwikkeling naar kruidenrijk grasland, met de graslandtypen en het ontwikkelbeheer van Wim Schippers (factsheet BoerenNatuur en agrarische collectieven, 2022). Type 00 is ingezaaide raaigrasakker, 0 raaigrasland, 3 gras-kruidenmix en 4 bloemrijk grasland.'));
+      res.forEach((r,i)=>{
+        B.push(Hd(`${hNr()}.${i+1} ${pnaam(r.p,i)} (${f2(r.p.ha)} ha)`,2));
+        B.push(PB('Ligging en beleid:',r.ligTxt.join(' ')));
+        B.push(PB('Ontwikkeling:',krgTxt(r)));
+        r.stappen.forEach((s,j)=>B.push(P(`${j+1}. ${s}`)));
+        B.push(P(`Opbrengst daalt van meer dan 10 naar ${TYPE[r.doel].ds} ton ds/ha; voederwaarde 500-800 VEM/kg ds.`,{italics:true}));
+      });
+      B.push(Hd('Simulatie beheer'));
+      if(sim.rows.length){
+        B.push(P('Gekozen maatregelen uit de simulatie in Natuurondernemer NL, getoetst aan natuurbeheerplan, ANLb, eco-regeling, Natuurnetwerk en Natura 2000. Indicatief.'));
+        sim.rows.forEach(r=>{B.push(PB(r.naam+':',r.beheer));r.toets.forEach(t=>B.push(bullet(t)));r.eco.forEach(t=>B.push(P(t,{italics:true})))});
+        if(sim.tot.length){B.push(P('Totaal bedrijf',{bold:true}));sim.tot.forEach(t=>B.push(bullet(t)))}
+      } else B.push(P('Nog geen maatregelen gekozen. Kies onder "Simulatie beheer" per perceel een maatregel en maak het verslag opnieuw.',{italics:true}));
+      return B;
+    }});
+    st.textContent=`Klaar: ${uit.bestand} is gedownload (${uit.kaarten} kaarten${uit.mislukt.length?'; niet gelukt: '+uit.mislukt.join(', '):''}).`;
+  }catch(e){console.error(e);st.textContent='Verslag maken mislukt: '+e.message}
+  btn.disabled=false;btn.textContent='Maak Word-verslag';
 }
 
 // Knop in Mijn bedrijf
 const rij=document.createElement('div');rij.className='rij';
-rij.innerHTML='<button type="button" id="banalyse">Analyseer mijn percelen</button>';
+rij.innerHTML='<button type="button" id="banalyse">Analyseer mijn bedrijf</button>';
 document.getElementById('bimp').parentElement.after(rij);
 document.getElementById('banalyse').onclick=async e=>{
   const per=KT.bedrijf.data.percelen;
-  if(!per.length){document.getElementById('bstat').textContent='Zet eerst percelen in de kaart.';return}
+  if(!per.length){document.getElementById('bstat').textContent='Zet eerst percelen in de kaart: klik ze aan, teken ze in of laad een bestand.';return}
   const b=e.target;b.disabled=true;b.textContent='Analyseren...';
-  try{laatste=await Promise.all(per.map(analyseer));toon(laatste)}
+  try{toon(await Promise.all(per.map(analyseer)))}
   catch(err){document.getElementById('bstat').textContent='Analyse mislukt: '+err.message}
-  b.disabled=false;b.textContent='Analyseer mijn percelen';
+  b.disabled=false;b.textContent='Analyseer mijn bedrijf';
 };
 }
