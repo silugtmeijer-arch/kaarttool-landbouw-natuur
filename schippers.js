@@ -91,7 +91,7 @@ async function klik(f,ll){
 }
 
 // Kaart in de lagenlijst
-const el=document.createElement('div');el.className='lay';el.id='kgras';
+const el=document.createElement('div');el.className='lay';el.id='kgras';el.dataset.groep='landbouw';
 el.innerHTML=`<label><input type="checkbox" id="kg-aan"> Kruidenrijk grasland: ontwikkelpad (Wim Schippers) <span class="grp">Kansen</span></label>
 <p class="uitleg" style="display:none" id="kg-u">Kleurt elk perceel naar het huidige graslandtype. Klik op een perceel: je ziet welk type kruidenrijk grasland haalbaar is, met welk beheer, hoe lang het duurt en hoeveel droge stof het dan oplevert.</p>
 <div id="kg-leg" style="display:none;font-size:12px;margin-top:4px">${['00','0','2','3'].map(t=>`<div><span style="display:inline-block;width:12px;height:12px;background:${TYPE[t].kl};opacity:.8;margin-right:6px;vertical-align:-2px"></span>Nu: ${t==='00'?'bouwland (start type 00, eerst inzaaien)':esc(tn(t))}</div>`).join('')}

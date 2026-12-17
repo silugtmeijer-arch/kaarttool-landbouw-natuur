@@ -49,7 +49,7 @@ const PLU_L=[['enkelbestemming','Bestemming'],['dubbelbestemming','Dubbelbestemm
 async function pluPunt(laag,p){
   const m=5,u=PLU+'?'+new URLSearchParams({service:'WMS',version:'1.3.0',request:'GetFeatureInfo',layers:laag,query_layers:laag,styles:'',crs:'EPSG:3857',
     bbox:[p[0]-m,p[1]-m,p[0]+m,p[1]+m].join(','),width:11,height:11,i:5,j:5,info_format:'application/json',feature_count:8});
-  try{const j=await (await fetch(u)).json();return (j.features||[]).map(f=>f.properties)}catch(e){return []}
+  try{const j=await (await fetch(u)).json();return (j.features||[]).filter(f=>!f.bbox||Math.abs(f.bbox[2]-f.bbox[0])<150000).map(f=>f.properties)}catch(e){return []}
 }
 async function plannen(pts){
   const sel=pts.length>4?[0,1,2,3].map(k=>pts[Math.floor(k*pts.length/4+pts.length/8)]):pts;
@@ -69,7 +69,7 @@ const planTxt=pl=>pl.map(x=>x.soort+': '+x.naam+(x.plan&&x.soort!=='Bestemming'?
 async function analyseer(p){
   const S=KT.simulatie,lig=await S.ligging(p);
   const pts=KT.meetpunten?KT.meetpunten(ringen(p.geometry),16):[];
-  const [bod,gtv,ahv,plan]=await Promise.all([laagPunten('bodem',/soilarea/i,pts),laagPunten('gw',/-GT$/i,pts),laagPunten('ahn',/dtm/i,pts),plannen(pts)]);
+  const [bod,gtv,ahv,plan,wrn]=await Promise.all([laagPunten('bodem',/soilarea/i,pts),laagPunten('gw',/-GT$/i,pts),laagPunten('ahn',/dtm/i,pts),plannen(pts),KT.waarnemingen?KT.waarnemingen(p.geometry):null]);
   const codeVan=o=>tekst(o,/soilcode|bodemcode|code/i)||Object.values(o||{}).find(v=>typeof v==='string'&&/^[a-zA-Z]{1,4}\d{1,2}[A-Za-z]*$/.test(v))||null;
   const codes=modus(bod.map(codeVan)),nb=bod.filter(codeVan).length;
   const code=codes[0]?.[0]||null;
@@ -104,7 +104,7 @@ async function analyseer(p){
   else if(lig.ambitie===false) ligTxt.push('Ambitiekaart natuurbeheerplan: geen natuurambitie op dit perceel.');
   if(lig.nnn) ligTxt.push('Ligt in het Natuurnetwerk (NNN).'); else if(lig.nnnNabij) ligTxt.push('Ligt binnen ca. 300 m van het Natuurnetwerk: kansen voor buffer en verbinding.');
   if(lig.n2k) ligTxt.push('Ligt in Natura 2000.');
-  return {p,lig,plan,code,naam,groep,g,vocht,h,hRange,bodemMix,n:pts.length,start,doel,duur,stappen,ligTxt};
+  return {p,lig,plan,wrn,code,naam,groep,g,vocht,h,hRange,bodemMix,n:pts.length,start,doel,duur,stappen,ligTxt};
 }
 
 // Venster
@@ -142,6 +142,7 @@ function toon(res){
       <tr><td style="color:var(--muted)">Grondwater (Gt)</td><td>${esc(r.g||'onbekend')}</td></tr>
       <tr><td style="color:var(--muted)">Maaiveldhoogte</td><td>${esc(hoogteTxt(r))}</td></tr>
       <tr><td style="color:var(--muted)">Ligging en beleid</td><td>${r.ligTxt.map(esc).join('<br>')}</td></tr>
+      <tr><td style="color:var(--muted)">Waarnemingen (GBIF)</td><td>${KT.waarnemingenTekst?KT.waarnemingenTekst(r.wrn).map(esc).join('<br>'):''}<br><span class="s">${esc(r.wrn?.let||'')}</span></td></tr>
       <tr><td style="color:var(--muted)">Bestemmingsplan en visie</td><td>${r.plan.length?r.plan.map((x,k)=>esc(planTxt([x])[0])+(x.link?` <a href="${esc(x.link)}" target="_blank" rel="noopener">regels</a>`:'')).join('<br>'):'Geen plan gevonden op dit perceel.'}<br><span class="s">Plannen uit ruimtelijkeplannen.nl (stand juli 2024). Sinds de Omgevingswet zijn ze onderdeel van het omgevingsplan; nieuwere wijzigingen staan in het <a href="https://omgevingswet.overheid.nl/regels-op-de-kaart" target="_blank" rel="noopener">Omgevingsloket</a>.</span></td></tr>
       <tr><td style="color:var(--muted)">Kruidenrijk grasland</td><td>${esc(krgTxt(r))}</td></tr>
     </table>
@@ -181,12 +182,14 @@ async function word(res){
       res.forEach((r,i)=>{
         B.push(Hd(`${hNr()}.${i+1} ${pnaam(r.p,i)} (${f2(r.p.ha)} ha)`,2));
         B.push(PB('Ligging en beleid:',r.ligTxt.join(' ')));
+        if(KT.waarnemingenTekst) B.push(PB('Waarnemingen (GBIF):',KT.waarnemingenTekst(r.wrn).join(' ')));
         B.push(PB('Bestemmingsplan en visie:',r.plan.length?planTxt(r.plan).join('; ')+'.':'geen plan gevonden op dit perceel.'));
         r.plan.filter(x=>x.link&&/Bestemming|visie/.test(x.soort)).forEach(x=>B.push(P(x.soort+' '+x.naam+': '+x.link,{italics:true})));
         B.push(PB('Ontwikkeling:',krgTxt(r)));
         r.stappen.forEach((s,j)=>B.push(P(`${j+1}. ${s}`)));
         B.push(P(`Opbrengst daalt van meer dan 10 naar ${TYPE[r.doel].ds} ton ds/ha; voederwaarde 500-800 VEM/kg ds.`,{italics:true}));
       });
+      B.push(P('Waarnemingen komen uit GBIF.org (open data, o.a. waarneming.nl/observation.org en tellingen), 2016 tot en met 2026, in het perceel en in een rechthoek van ca. 500 m eromheen. Gevoelige soorten zijn vervaagd of afgeschermd. Geen waarneming betekent niet dat een soort er niet voorkomt.',{italics:true}));
       B.push(P('Bestemmingsplannen en structuurvisies komen uit ruimtelijkeplannen.nl via PDOK (stand juli 2024). Sinds de Omgevingswet (1 januari 2024) zijn bestemmingsplannen het tijdelijke deel van het omgevingsplan van de gemeente; nieuwere wijzigingen staan in het Omgevingsloket (Regels op de kaart).',{italics:true}));
       B.push(Hd('Simulatie beheer'));
       if(sim.rows.length){
