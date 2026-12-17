@@ -126,7 +126,7 @@ function samenvat(rs){
     const num=vs.every(x=>typeof x==='number'||(/^-?\d+([.,]\d+)?$/.test(String(x))));const nv=vs.map(x=>+String(x).replace(',','.'));
     if(num&&new Set(nv).size>3){const s=nv.reduce((a,b)=>a+b,0)/nv.length;return [k,`${nl(Math.min(...nv))} tot ${nl(Math.max(...nv))} (gemiddeld ${nl(s)})`,s]}
     const cnt={};vs.forEach(x=>cnt[x]=(cnt[x]||0)+1);const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]);
-    return [k,top.slice(0,5).map(([x,c])=>`${typeof x==='number'?nl(x):x} (${c}×)`).join('; ')+(top.length>5?'; ...':''),num?nv.reduce((a,b)=>a+b,0)/nv.length:top[0][0]]}).filter(Boolean)};
+    return [k,top.slice(0,5).map(([x,c])=>`${typeof x==='number'?nl(x):x} (${c}×)`).join('; ')+(top.length>5?' en meer':''),num?nv.reduce((a,b)=>a+b,0)/nv.length:top[0][0]]}).filter(Boolean)};
 }
 async function legenda(url){try{const b=await (await fetch(url)).blob();if(!b.type.startsWith('image'))return null;const bm=await createImageBitmap(b);
   const cv=document.createElement('canvas');cv.width=bm.width;cv.height=bm.height;const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,bm.width,bm.height);c.drawImage(bm,0,0);
@@ -186,7 +186,7 @@ async function maakVerslag(ll){
   const sam=[`Het gebied is ongeveer ${nl(m.ha,1)} ha groot (omtrek ${nl(m.km,2)} km)${plaats?` en ligt bij ${plaats}`:''}.`];
   if(brp)sam.push(brp.hit?`${pct(brp)}% van de meetpunten ligt op een opgegeven landbouwperceel (BRP). Gewassen: ${gewas||cat}.`:'Op de meetpunten liggen geen opgegeven landbouwpercelen (BRP).');
   if(bod&&bod.hit)sam.push(`Bodem: ${(bod.rows.find(r=>/name|naam|omschrijving/i.test(r[0]))||bod.rows[0])[1]}.`);
-  if(gw&&gw.hit)sam.push(`Grondwatertrap: ${(gw.rows.find(r=>/gt|trap|klasse/i.test(r[0]))||gw.rows[0])[1]}.`);
+  if(gw&&gw.hit&&/[a-z]/i.test((gw.rows.find(r=>/gt|trap|klasse/i.test(r[0]))||gw.rows[0])[1].replace(/\(\d+×\)/g,'')))sam.push(`Grondwatertrap: ${(gw.rows.find(r=>/gt|trap|klasse/i.test(r[0]))||gw.rows[0])[1]}.`);
   if(ahn&&waarde(ahn)!==undefined)sam.push(`Maaiveldhoogte gemiddeld ${nl(waarde(ahn))} m ten opzichte van NAP.`);
   if(nnn)sam.push(nnn.hit?`${pct(nnn)}% van de meetpunten ligt in het Natuurnetwerk Nederland (NNN).`:'Het gebied ligt niet in het Natuurnetwerk Nederland (op de meetpunten).');
   if(n2k)sam.push(n2k.hit?`${pct(n2k)}% van de meetpunten ligt in een Natura 2000-gebied.`:'Het gebied ligt niet in Natura 2000.');
