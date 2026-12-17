@@ -67,8 +67,9 @@ const LAYERS=[
  {id:'fgr',name:'Fysisch-geografische regio\'s',grp:'Landschap',url:P+'rvo/fysisch-geografische-regios/wms/v1_0',op:.5},
  {id:'nnn',name:'Natuurnetwerk Nederland',grp:'Natuur',url:P+'provincies/natuurnetwerk-nederland/wms/v1_0',op:.5},
  {id:'n2k',name:'Natura 2000',grp:'Natuur',url:P+'rvo/natura2000/wms/v1_0',op:.5,on:true},
- {id:'alo',name:'Atlas Leefomgeving (RIVM): o.a. stikstof',grp:'Milieu',url:'https://data.rivm.nl/geo/alo/wms',op:.6,filter:'stikstof'},
- {id:'ank',name:'Atlas Natuurlijk Kapitaal (RIVM)',grp:'Ecosysteemdiensten',url:'https://data.rivm.nl/geo/ank/wms',op:.6}
+ {id:'ndep',name:'Stikstofdepositie (RIVM, grootschalig)',grp:'Natuur',url:'https://data.rivm.nl/geo/ank/wms',op:.6,only:['rivm_r19_gm_n-depositie']},
+ {id:'ank',name:'Ecosysteemdiensten (Atlas Natuurlijk Kapitaal)',grp:'Kansen',url:'https://data.rivm.nl/geo/ank/wms',op:.6,only:['altr_a06_ri_bodemcbalans','altr_a14_ri_bodemctotaal','rivm_r60_gm_geschiktehabitatbestuivers','rivm_r4_gm_waterreg','altr_a19_gv_vochtlverm','rivm_r201a_20170608_gm_fysische_geschiktheid_akker_10m','rivm_r201c_20170608_gm_fysische_geschiktheid_gras_10m','rivm_r15_20120601_pc_no3_5m','vw_ank_sovon_20200605_iba','altr_a21_gv_landbeleving','rivm_r6_gm_habitatbiod']},
+ {id:'dw',name:'Drinkwaterbescherming (RIVM)',grp:'Water',url:'https://data.rivm.nl/geo/ank/wms',op:.5,only:['rivm_r79_rg_grondwaterbeschermingsgebiedendrinkwater','rivm_r82_rg_waterwingebiedendrinkwater','rivm_r78_rg_boringsvrijezonesdrinkwater']}
 ];
 const map=L.map('map',{zoomControl:true}).setView([52.53,5.62],14); // Flevopolder (BRP zichtbaar vanaf ca. 1:50.000)
 const brt=L.tileLayer(P+'brt/achtergrondkaart/wmts/v2_0/grijs/EPSG:3857/{z}/{x}/{y}.png',{maxZoom:19,maxNativeZoom:19,attribution:'Kadaster / PDOK'});
@@ -114,6 +115,8 @@ function addLayer(d){
   sel.onchange=make;
   rng.oninput=()=>d.wms&&d.wms.setOpacity(+rng.value);
   caps(d.url).then(list=>{
+    if(d.only) list=d.only.map(n=>list.find(s=>s.name===n)).filter(Boolean);
+    if(!list.length) throw new Error('laag niet gevonden');
     d.subs=list;
     const fill=q=>{q=(q||'').toLowerCase();sel.innerHTML=list.map((s,i)=>(!q||(s.title+' '+s.name).toLowerCase().includes(q))?`<option value="${i}">${esc(s.title)} (${esc(s.name)})</option>`:'').join('')};
     if(list.length>15){flt.style.display='block';flt.value=d.filter||'';flt.oninput=()=>{fill(flt.value);make()}}
