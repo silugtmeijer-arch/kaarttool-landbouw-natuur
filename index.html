@@ -120,6 +120,10 @@ const LAYERS=[
  {id:'ndep',name:'Stikstofdepositie (RIVM, grootschalig)',grp:'Natuur',url:'https://data.rivm.nl/geo/ank/wms',op:.6,only:['rivm_r19_gm_n-depositie']},
  {id:'ank',name:'Ecosysteemdiensten (Atlas Natuurlijk Kapitaal)',grp:'Kansen',url:'https://data.rivm.nl/geo/ank/wms',op:.6,only:['altr_a06_ri_bodemcbalans','altr_a14_ri_bodemctotaal','rivm_r60_gm_geschiktehabitatbestuivers','rivm_r4_gm_waterreg','altr_a19_gv_vochtlverm','rivm_r201a_20170608_gm_fysische_geschiktheid_akker_10m','rivm_r201c_20170608_gm_fysische_geschiktheid_gras_10m','rivm_r15_20120601_pc_no3_5m','vw_ank_sovon_20200605_iba','altr_a21_gv_landbeleving','rivm_r6_gm_habitatbiod']},
  {id:'bodem2',name:'Bodemkwaliteit en koolstof (afgeleid)',grp:'Abiotiek',url:'https://data.rivm.nl/geo/ank/wms',op:.6,only:['altr_a04_gi_bodemC','rivm_r1_gm_soilstr','rivm_r2_gm_nutrcycl','rivm_r3_gm_diseasesupp','rivm_r8_gm_climatereg','rivm_r5_gm_naturalatt']},
+ {id:'pvis',name:'Omgevingsvisie en ruimtelijke plannen (Wro)',grp:'Beleid en visie',url:P+'kadaster/plu/wms/v1_0',op:.5,match:/structuurvisie|provinciaal|enkelbestemming|dubbelbestemming|gebiedsaanduiding|bestemmingsplangebied/i,pref:'structuurvisiegebied_g',uitleg:'Ruimtelijke plannen uit het oude stelsel (Wet ruimtelijke ordening): structuurvisies van rijk, provincie en gemeente, provinciale plannen en bestemmingsplannen (enkelbestemming = wat er mag, gebiedsaanduiding = extra regels zoals weidevogelgebied of beschermd landschap). Stand van ca. 2024; sinds de Omgevingswet staan nieuwe plannen op omgevingsloket.nl. Gebruik dit als richting, controleer altijd het actuele omgevingsplan.'},
+ {id:'plb',name:'Provinciaal landschapsbeleid',grp:'Beleid en visie',url:P+'provincies/provinciaal-landschapsbeleid/wms/v1_0',op:.5,uitleg:'Landschappen die provincies in hun omgevingsverordening beschermen (bijv. Nationale Landschappen, Werelderfgoed, provinciale kernkwaliteiten). Hier gelden regels voor bebouwing, beplanting en verkaveling, maar ook kansen voor landschapsbeheer en ANLb-landschapselementen.'},
+ {id:'stil',name:'Stiltegebieden',grp:'Beleid en visie',url:P+'provincies/stiltegebieden/wms/v1_0',op:.5,uitleg:'Door de provincie aangewezen stiltegebieden. Hier gelden regels voor geluid (bijv. evenementen, gemotoriseerde recreatie). Vaak samenvallend met waardevolle natuur en rustgebied voor vogels.'},
+ {id:'flv',name:'Provincie Flevoland: natuurambitie, ANLb-zoekgebied en visie',grp:'Beleid en visie',url:'https://geo2.flevoland.nl/geoserver/Extern/wms',op:.6,match:/imna|nnn|bossenstrategie|chw|kernkwal|landelijkgebied|stikstof|paszon|krw|nvo|gebiedsnamen|npnl|kiekendief|ncb_|rijpkavel/i,skip:/grgebruiker|grondgebruiker/i,filter:'imna',uitleg:'Lagen van de provincie Flevoland (geo2.flevoland.nl). IMNA = natuurbeheerplan: huidige beheertypen en ambitie, en de Agrarische zoekgebieden (akkerland, grasland, dooradering) waarbinnen ANLb-subsidie voor agrarisch natuurbeheer mogelijk is. Verder Natuurnetwerk met ecologische verbindingen en zoekgebieden, bossenstrategie, cultuurhistorische kernkwaliteiten, landelijk gebied uit de omgevingsvisie, stikstof en waterkwaliteit (KRW). Alleen voor Flevoland.'},
  {id:'dw',name:'Drinkwaterbescherming (RIVM)',grp:'Water',url:'https://data.rivm.nl/geo/ank/wms',op:.5,only:['rivm_r79_rg_grondwaterbeschermingsgebiedendrinkwater','rivm_r82_rg_waterwingebiedendrinkwater','rivm_r78_rg_boringsvrijezonesdrinkwater']}
 ];
 const map=L.map('map',{zoomControl:true}).setView([52.53,5.62],14); // Flevopolder (BRP zichtbaar vanaf ca. 1:50.000)
@@ -193,7 +197,7 @@ function addLayer(d){
     const s=d.subs[+sel.value]; if(!s) return;
     if(d.wms) map.removeLayer(d.wms);
     d.cur=s;
-    const ux=el.querySelector('.uitleg');ux.textContent=INFO[s.name]?.[1]||'';
+    const ux=el.querySelector('.uitleg');ux.textContent=INFO[s.name]?.[1]||d.uitleg||'';
     d.wms=L.tileLayer.wms(d.url,{layers:s.name,format:'image/png',transparent:true,version:'1.3.0',opacity:+rng.value,attribution:'PDOK'});
     leg.src=s.legend||(d.url+'?service=WMS&version=1.3.0&request=GetLegendGraphic&format=image/png&layer='+encodeURIComponent(s.name));
     if(cb.checked) d.wms.addTo(map);
@@ -204,6 +208,7 @@ function addLayer(d){
   rng.oninput=()=>d.wms&&d.wms.setOpacity(+rng.value);
   caps(d.url).then(list=>{
     if(d.only) list=d.only.map(n=>list.find(s=>s.name===n)).filter(Boolean);
+    if(d.match) list=list.filter(s=>d.match.test(s.name+' '+s.title)&&!(d.skip&&d.skip.test(s.name+' '+s.title)));
     if(!list.length) throw new Error('laag niet gevonden');
     d.subs=list;
     const fill=q=>{q=(q||'').toLowerCase();sel.innerHTML=list.map((s,i)=>(!q||(s.title+' '+s.name).toLowerCase().includes(q))?`<option value="${i}">${esc(INFO[s.name]?.[0]||(s.title+' ('+s.name+')'))}</option>`:'').join('')};
