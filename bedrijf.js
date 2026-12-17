@@ -145,6 +145,6 @@ $('bexp').onclick=()=>{
 $('bwis').onclick=()=>{if(!data.percelen.length) return;if(!confirm('Alle percelen van dit bedrijf uit deze browser wissen? Exporteer ze eerst als je ze wilt bewaren.')) return;data.percelen=[];bewaar();teken();zeg('Alle percelen gewist.')};
 
 teken();
-if(data.percelen.length) zeg(`${data.percelen.length} percelen geladen uit deze browser.`);
+if(data.percelen.length) zeg(`${data.percelen.length} ${data.percelen.length===1?"perceel":"percelen"} geladen uit deze browser.`);
 KT.bedrijf={get data(){return {naam:data.naam,percelen:schoon()}},laag};
 }
