@@ -124,6 +124,7 @@ async function gfi(d,layer,ctx,fmt){
 const SKIP=/^(_uso|gml_id|fid|id|geom|geometry|the_geom|shape|objectid|bbox|red|green|blue|value_0|inspireid.*|beginlifespanversion|endlifespanversion|.*namespace|versionid|legalfoundation.*|localid)$/i;
 const val=v=>typeof v==='number'?String(Math.round(v*100)/100).replace('.',','):typeof v==='object'?JSON.stringify(v):String(v);
 map.on('click',async ev=>{
+  if(KT.drawing) return;
   const info=document.getElementById('info'),act=LAYERS.filter(d=>d.wms&&map.hasLayer(d.wms));
   if(!act.length){info.innerHTML='<p class="s">Zet eerst een of meer lagen aan.</p>';return}
   info.innerHTML='<p class="s">Bezig met opvragen...</p>';
@@ -182,5 +183,5 @@ document.getElementById('zoek').onsubmit=async e=>{
 document.querySelectorAll('.snel').forEach(b=>b.onclick=()=>{const [a,o,z]=b.dataset.v.split(',').map(Number);map.setView([a,o],z)});
 const hulp=document.getElementById('hulp');document.getElementById('hulpknop').onclick=()=>hulp.showModal();
 try{if(!localStorage.getItem('ktc-hulp')){hulp.showModal();localStorage.setItem('ktc-hulp','1')}}catch(e){}
-Object.assign(KT,{map,renderLegend,kansen,ctxAt});
+Object.assign(KT,{map,renderLegend,kansen,ctxAt,gfi,esc,legUrl,val,USO});
 }
