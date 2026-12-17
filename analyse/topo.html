@@ -1,0 +1,21 @@
+<!DOCTYPE html><html lang="nl"><head><meta charset="utf-8"><title>Topo</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/proj4@2.9.2/dist/proj4.js"></script>
+<script src="https://unpkg.com/proj4leaflet@1.0.2/src/proj4leaflet.js"></script>
+<style>body{margin:0;font:13px sans-serif}#m{height:620px;width:720px}#t{position:absolute;z-index:1000;top:8px;right:330px;background:#fff;padding:4px 10px;font:bold 20px sans-serif;border:1px solid #333}</style></head>
+<body><div id="t"></div><div id="m"></div>
+<script>
+const H=new URLSearchParams(location.hash.slice(1));
+const res=[3251.206502413005,1625.6032512065026,812.8016256032513,406.40081280162565,203.20040640081282,101.60020320040641,50.800101600203206,25.400050800101603,12.700025400050801,6.350012700025401,3.1750063500127004,1.5875031750063502];
+const crs=new L.Proj.CRS('EPSG:28992','+proj=sterea +lat_0=52.15616055555555 +lon_0=5.38763888888889 +k=0.9999079 +x_0=155000 +y_0=463000 +ellps=bessel +towgs84=565.417,50.3319,465.552,-0.398957,0.343988,-1.8774,4.0725 +units=m +no_defs',{origin:[-3.05155E7,3.1112399999999993E7],resolutions:res});
+const c=(H.get('c')||'52.3205,5.4493').split(',').map(Number);
+const map=L.map('m',{crs,zoomControl:false}).setView(c,+(H.get('z')||10));
+const y=H.get('y')||'1970';
+const svc=y==='lucht'?'HR_Luchtfoto_Actueel':'Historische_tijdreis_'+y;
+L.tileLayer('https://tiles.arcgis.com/tiles/nSZVuSZjHpEZZbRo/arcgis/rest/services/'+svc+'/MapServer/tile/{z}/{y}/{x}',{maxZoom:11,minZoom:0}).addTo(map);
+const POLY=(H.get('poly')||'52.3233,5.4353;52.3259,5.4534;52.3191,5.4634;52.3137,5.4441').split(';').map(s=>s.split(',').map(Number));
+L.polygon(POLY,{color:H.get('pc')||'#e6007e',weight:4,fill:false,dashArray:H.get('dash')||null}).addTo(map);
+L.control.scale({imperial:false}).addTo(map);
+document.getElementById('t').textContent=H.get('t')||y;
+</script></body></html>
