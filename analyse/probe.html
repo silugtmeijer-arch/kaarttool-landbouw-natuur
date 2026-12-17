@@ -1,0 +1,26 @@
+<!DOCTYPE html><html lang="nl"><head><meta charset="utf-8"><title>Probe</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>body{margin:0;font:12px sans-serif}#m{height:700px}pre{white-space:pre-wrap}</style></head><body><div id="m"></div><pre id="o">bezig</pre>
+<script>
+const H=new URLSearchParams(location.hash.slice(1));
+const PTS=(H.get('pts')||'').split(';').filter(Boolean).map(s=>{const [n,a,b]=s.split(',');return {n,lat:+a,lon:+b}});
+const map=L.map('m').setView([+(H.get('c')||'52.295,5.49').split(',')[0],+(H.get('c')||'52.295,5.49').split(',')[1]],+(H.get('z')||13));
+L.tileLayer('https://service.pdok.nl/hwh/luchtfotorgb/wmts/v1_0/Actueel_orthoHR/EPSG:3857/{z}/{x}/{y}.jpeg',{maxZoom:19}).addTo(map);
+if(H.get('ov')){const [u,l]=H.get('ov').split('|');L.tileLayer.wms(u,{layers:l,format:'image/png',transparent:true,version:'1.3.0',opacity:+(H.get('op')||.6)}).addTo(map)}
+PTS.forEach(p=>L.marker([p.lat,p.lon]).addTo(map).bindTooltip(p.n,{permanent:true}));
+const P='https://service.pdok.nl/';
+const SV=[['bodem',P+'bzk/bro-bodemkaart/wms/v1_0',['soilarea']],['gw',P+'bzk/bro-grondwaterspiegeldiepte/wms/v2_0',null],['geo',P+'bzk/bro-geomorfologischekaart/wms/v2_0',null],['ahn',P+'rws/ahn/wms/v1_0',['dtm_05m']],['fgr',P+'rvo/fysisch-geografische-regios/wms/v1_0',null],['nnn',P+'provincies/natuurnetwerk-nederland/wms/v1_0',null],['n2k',P+'rvo/natura2000/wms/v1_0',null],['brp',P+'rvo/gewaspercelen/wms/v1_0',['BrpGewas']],
+['rivm','https://data.rivm.nl/geo/ank/wms',['rivm_r19_gm_n-depositie','altr_a06_ri_bodemcbalans','altr_a14_ri_bodemctotaal','rivm_r60_gm_geschiktehabitatbestuivers','rivm_r4_gm_waterreg','altr_a19_gv_vochtlverm','rivm_r201a_20170608_gm_fysische_geschiktheid_akker_10m','rivm_r201c_20170608_gm_fysische_geschiktheid_gras_10m','rivm_r15_20120601_pc_no3_5m','vw_ank_sovon_20200605_iba','altr_a21_gv_landbeleving','rivm_r6_gm_habitatbiod','altr_a04_gi_bodemC','rivm_r1_gm_soilstr','rivm_r2_gm_nutrcycl','rivm_r3_gm_diseasesupp','rivm_r8_gm_climatereg','rivm_r5_gm_naturalatt','rivm_r79_rg_grondwaterbeschermingsgebiedendrinkwater','rivm_r82_rg_waterwingebiedendrinkwater']]];
+async function caps(u){const x=new DOMParser().parseFromString(await (await fetch(u+'?service=WMS&request=GetCapabilities')).text(),'text/xml');return [...x.getElementsByTagName('Layer')].filter(l=>l.getAttribute('queryable')==='1').map(l=>[...l.children].find(c=>c.localName==='Name')?.textContent).filter(Boolean)}
+async function gfi(u,l,p){const c=L.CRS.EPSG3857.project(L.latLng(p.lat,p.lon)),d=25;
+ const q=u+'?'+new URLSearchParams({service:'WMS',version:'1.3.0',request:'GetFeatureInfo',layers:l,query_layers:l,styles:'',crs:'EPSG:3857',bbox:[c.x-d,c.y-d,c.x+d,c.y+d].join(','),width:51,height:51,i:25,j:25,info_format:'application/json',feature_count:2});
+ try{const j=await (await fetch(q)).json();return (j.features||[]).map(f=>{const o={};for(const [k,v] of Object.entries(f.properties||{})){if(v!==null&&v!==''&&!/(gml_id|^fid$|shape|geom|url|uuid|_id$)/i.test(k))o[k]=typeof v==='number'?Math.round(v*100)/100:String(v).slice(0,90)}return o})}catch(e){return 'ERR '+e.message}}
+(async()=>{const out=[];
+ if(H.get('noq')){document.getElementById('o').textContent='geen query';return}
+ const L2={};for(const [id,u,only] of SV){try{L2[id]=only||await caps(u)}catch(e){L2[id]=[];out.push(id+' caps ERR '+e.message)}}
+ for(const p of PTS){out.push('=== '+p.n+' '+p.lat+','+p.lon);
+  await Promise.all(SV.map(async([id,u])=>{const r=await Promise.all(L2[id].map(async l=>[l,await gfi(u,l,p)]));p[id]=r}));
+  for(const [id] of SV)for(const [l,r] of p[id]){if(Array.isArray(r)&&!r.length)continue;out.push(id+'/'+l+': '+JSON.stringify(r))}}
+ document.getElementById('o').textContent=out.join('\n');document.title='KLAAR';
+})();
+</script></body></html>
