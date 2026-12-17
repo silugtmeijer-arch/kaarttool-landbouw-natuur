@@ -70,10 +70,17 @@ details.n2kd ul{margin:4px 0 8px;padding-left:18px}details.n2kd li{margin-bottom
     <p class="s" id="vstat" aria-live="polite" style="margin-top:6px"></p>
     <details id="vprev" class="kd" hidden></details>
   </div>
+  <h2>Beleid en gebiedsprocessen</h2>
+  <details class="kd"><summary>Plannen en visies voor de Muga-vallei<span>links</span></summary>
+  <p><b>Generalitat:</b> <a href="https://gencat.cat/territori/plans/ptp_comarques_gironines/RCA_141_2011/O5_Estructura_sistema_espais_oberts_150.pdf" target="_blank" rel="noopener">Pla territorial parcial Comarques Gironines, kaart open ruimte</a> (welk buitengebied beschermd, agrarisch of strategisch is) en de <a href="https://content.catpaisatge.net/uploads/CP_CG_Bloc1_42b341aeab.pdf" target="_blank" rel="noopener">Landschapscatalogus Comarques Gironines</a> (landschapsdoelen per eenheid).</p>
+  <p><b>Natuur:</b> <a href="https://mediambient.gencat.cat/ca/05_ambits_dactuacio/patrimoni_natural/senp_catalunya/xarxa_natura_2000/documents/zec/index.html" target="_blank" rel="noopener">beheerinstrument Natura 2000</a> en het <a href="https://mediambient.gencat.cat/web/.content/home/ambits_dactuacio/patrimoni_natural/senp_catalunya/el_sistema/plans_especials_de_proteccio_del_medi_natural_i_del_paisatge/plans_aprovats_definitivament/Documentacio/pla_especial_alta-garrotxa/pla_proteccio_alta_garrotxa_aprovacio_definitiva_1_memoria.pdf" target="_blank" rel="noopener">beschermingsplan Alta Garrotxa</a>. Klik op een Natura 2000-gebied voor de samenvatting.</p>
+  <p><b>Gemeenten:</b> de laag <i>Ruimtelijke plannen</i> toont de bestemmingen uit de gemeentelijke plannen (Mapa Urbanístic de Catalunya).</p>
+  <p><b>Gebiedsprocessen:</b> <a href="https://www.salines-bassegoda.org/en/nature/protected-spaces/" target="_blank" rel="noopener">Consorci Salines-Bassegoda</a> (samenwerking van de gemeenten rond de beschermde gebieden) en <a href="https://rewildingeurope.com/rew-project/pioneers-of-our-time/" target="_blank" rel="noopener">Pioneers of Our Time</a> (brandpreventie met begrazing, oeverherstel Muga, klimaatcredits).</p>
+  </details>
   <h2>Eigen kaartlaag toevoegen (WMS)</h2>
   <p class="s">Bijvoorbeeld een dienst uit de <a href="https://ide.cat/geonetwork/srv/cat/catalog.search#/search?facet.q=category%2Fservice" target="_blank" rel="noopener">IDEC-catalogus</a>. Plak de WMS-url.</p>
   <form id="eigen" style="flex-wrap:wrap"><input type="search" id="wmsnaam" placeholder="Naam (optioneel)"><input type="search" id="wmsurl" placeholder="https://.../wms" required><button>Voeg toe</button></form>
-  <p class="s" style="margin-top:12px">Bronnen: Institut Cartogràfic i Geològic de Catalunya (ICGC), Infraestructura de Dades Espacials de Catalunya (IDEC, Generalitat), Ministerio de Agricultura (SIGPAC), Dirección General del Catastro. Open data.</p>
+  <p class="s" style="margin-top:12px">Bronnen: Institut Cartogràfic i Geològic de Catalunya (ICGC), Infraestructura de Dades Espacials de Catalunya (IDEC, Generalitat), Ministerio de Agricultura (SIGPAC), Dirección General del Catastro, Mapa Urbanístic de Catalunya. Open data.</p>
 </aside>
 <div id="map"></div>
 <dialog id="hulp">
@@ -99,7 +106,8 @@ details.n2kd ul{margin:4px 0 8px;padding-left:18px}details.n2kd li{margin-bottom
   <div id="legenda"><p class="s">Zet een kaartlaag aan om de legenda en uitleg te zien.</p></div>
 </aside>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="app.js?v=3"></script>
+<script src="https://unpkg.com/leaflet.vectorgrid@1.3.0/dist/Leaflet.VectorGrid.bundled.js"></script>
+<script src="app.js?v=4"></script>
 <script src="n2000.js?v=1"></script>
 <script src="verslag.js?v=2"></script>
 </body>
