@@ -73,7 +73,10 @@ async function gfi(url,laag,ll){
   const p=map.options.crs.project(ll),m=60;
   const u=url+'?'+new URLSearchParams({service:'WMS',version:'1.3.0',request:'GetFeatureInfo',layers:laag,query_layers:laag,styles:'',crs:'EPSG:3857',
     bbox:[p.x-m,p.y-m,p.x+m,p.y+m].join(','),width:101,height:101,i:50,j:50,info_format:'application/json',feature_count:1});
-  try{const j=await (await fetch(u)).json();return (j.features||[]).length>0}catch(e){return null}
+  try{const j=await (await fetch(u)).json();return (j.features||[]).length>0}catch(e){}
+  // Sommige diensten (ArcGIS) geven geen JSON: probeer XML
+  try{const r=await fetch(u.replace('info_format=application%2Fjson','info_format=text%2Fxml'));if(!r.ok) return null;const t=await r.text();
+    if(/ServiceException/i.test(t)) return null;return /<FIELDS\b|featureMember|<gml:|<[a-z0-9_]+:[A-Za-z0-9_]+ [^>]*fid=/i.test(t)}catch(e){return null}
 }
 const laagVan=(id,re)=>{const d=KT.LAYERS.find(x=>x.id===id);if(!d||!d.subs?.length) return null;const s=re?d.subs.find(s=>re.test(s.name)):d.subs[0];return s?{url:d.url,naam:s.name}:null};
 const cache={};
@@ -89,7 +92,7 @@ async function ligging(p){
   const VAST={flv:{akker:/zoekgebied_akkerland/i,grasland:/zoekgebied_grasland/i,dooradering:/zoekgebied_dooradering/i,ambitie:/^gn_imna_natuur_ambitie$/i},
     gro:{akker:/^Natuurbeheerplan2026ZoekgebiedAgrarisch-A12/,grasland:/^Natuurbeheerplan2026ZoekgebiedAgrarisch-A11/,dooradering:/^Natuurbeheerplan2026ZoekgebiedAgrarisch-A15/,ambitie:/^Natuurbeheerplan2026BeheergebiedAmbitie$/},
     fry:{ambitie:/BeheergebiedAmbitie/,agrarisch:/AgrarischZoekGebied/}};
-  const AGR=/zoek.?gebied.?agrar|agrarisch.?zoek|agrarisch natuurbeheer|\bagz\b|anlb.?(openstelling|zoek|leefgebied)|leefgebied/i;
+  const AGR=/zoek.?gebied.?agrar|agrarisch.?zoek|agrarisch natuurbeheer|(^|[_ ])agz|anlb.?(openstelling|zoek|leefgebied)|leefgebied/i;
   const subVan=re=>{if(!pd?.subs?.length) return null;const i=KT.kiesSub?KT.kiesSub(pd.subs,re):pd.subs.findIndex(s=>re.test(s.name));return i>=0?{url:pd.url,naam:pd.subs[i].name}:null};
   const BRON=prov&&VAST[prov]?Object.fromEntries(Object.entries(VAST[prov]).map(([k,re])=>[k,laagVan(prov,re)])):prov?{
     ambitie:subVan(/ambitie/i),

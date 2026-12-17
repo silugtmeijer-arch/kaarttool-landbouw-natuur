@@ -22,7 +22,8 @@ KT.PROV=PROV;KT.NIET_OPEN=NIET_OPEN;
 
 // Ambitiekaart in de lijst van sublagen: liefst 2027, anders 2026
 const tekst=s=>s.name+' '+s.title;
-KT.kiesSub=(subs,re,uit=/wijziging|ontwerp|concept/i)=>{let best=-1,sc=-1;(subs||[]).forEach((s,i)=>{const t=tekst(s);if(!re.test(t)||uit.test(t)) return;const v=/2027/.test(t)?3:/2026/.test(t)?2:1;if(v>sc){sc=v;best=i}});return best};
+// Ontwerp of concept alleen als er niets anders is; wijzigingskaarten nooit
+KT.kiesSub=(subs,re,uit=/wijziging|verschil/i)=>{let best=-1,sc=-1;(subs||[]).forEach((s,i)=>{const t=tekst(s);if(!re.test(t)||uit.test(t)) return;const v=(/2027/.test(t)?3:/2026/.test(t)?2:1)-(/ontwerp|concept/i.test(t)?0.5:0);if(v>sc){sc=v;best=i}});return best};
 const ambitieIdx=subs=>KT.kiesSub(subs,/ambitie/i);
 const laag=id=>LAYERS.find(d=>d.id===id);
 const zetSub=(id,i)=>{const sel=$('s-'+id);if(!sel||i<0) return;if(![...sel.options].some(o=>o.value==i)){const s=laag(id).subs[i];sel.add(new Option(KT.INFO[s.name]?.[0]||s.title,i))}sel.value=i;sel.dispatchEvent(new Event('change'))};
