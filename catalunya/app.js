@@ -9,7 +9,7 @@ const LAYERS=[
         S('AU.Sigpac:e_paisaje','Landschapselementen','Heggen, bomenrijen, stenen muurtjes en poelen die als landschapselement op het perceel geregistreerd zijn. Belangrijk voor de conditionaliteit van de GLB.')]},
  {id:'lcs',name:'Landgebruik volgens SIGPAC (Catalonië)',grp:'Landbouw',url:IDE+'inspire-coberta-terrestre-sigpac/wms',fi:'json',op:.6,
   subs:[S('LC.LandCoverSurfaces','SIGPAC-landgebruik','Indeling van heel Catalonië naar SIGPAC-gebruik (akker, weide, wijngaard, olijven, bos, struweel). Handig op een lager zoomniveau dan de perceellaag.')]},
- {id:'capag',name:'Landbouwgeschiktheid bodem',grp:'Landbouw',url:ICGC+'capacitat-agrologica/wms',fi:'json',op:.6,
+ {id:'capag',name:'Landbouwgeschiktheid bodem',grp:'Landbouw',url:ICGC+'capacitat-agrologica/wms',fi:'geojson',op:.6,
   subs:[S('capacitat-agrologica','Capacitat agrològica','Hoe geschikt de bodem is voor landbouw, in klassen van 1 (zeer geschikt, weinig beperkingen) tot 7 of 8 (ongeschikt voor akkerbouw: steil, ondiep, stenig of nat). Lage klassen zijn kansrijker voor begrazing, bos of natuur.')]},
  {id:'cat',name:'Kadastrale percelen',grp:'Landbouw',url:'https://ovc.catastro.meh.es/Cartografia/WMS/ServidorWMS.aspx',fi:null,op:.8,
   subs:[S('Catastro','Kadaster (Catastro)','Eigendomspercelen en gebouwen van het Spaanse kadaster. Alleen zichtbaar bij ver inzoomen. Perceelnummer en eigenaar zijn op te zoeken via de Sede Electrónica del Catastro (eigenaar niet openbaar).')]},
@@ -114,7 +114,7 @@ async function sigpacAt(ll){const j=await (await fetch(`https://sigpac-hubcloud.
 async function gfi(d,layer,ctx,fmt){
   fmt=fmt||d.fi;
   if(fmt==='sigpac') return sigpacAt(ctx.ll);
-  const p={service:'WMS',version:'1.3.0',request:'GetFeatureInfo',layers:layer,query_layers:layer,styles:'',crs:'EPSG:3857',bbox:ctx.bbox,width:ctx.w,height:ctx.h,i:ctx.i,j:ctx.j,feature_count:3,info_format:{plain:'text/plain',html:'text/html',json:'application/json'}[fmt]};
+  const p={service:'WMS',version:'1.3.0',request:'GetFeatureInfo',layers:layer,query_layers:layer,styles:'',crs:'EPSG:3857',bbox:ctx.bbox,width:ctx.w,height:ctx.h,i:ctx.i,j:ctx.j,feature_count:3,info_format:{plain:'text/plain',html:'text/html',json:'application/json',geojson:'application/geo+json'}[fmt]};
   const t=await (await fetch(d.url+'?'+new URLSearchParams(p))).text();
   if(fmt==='plain'){
     if(/no features/i.test(t)) return [];
@@ -132,11 +132,11 @@ async function gfi(d,layer,ctx,fmt){
   try{const j=JSON.parse(t);return (j.features||[]).map(f=>f.properties||{})}
   catch(e){return gfi(d,layer,ctx,'html')}
 }
-const SKIP=/^(_uso|gml_id|fid|id|geom|geometry|the_geom|shape|objectid|bbox|red|green|blue|value_0|inspireid.*|beginlifespanversion|endlifespanversion|.*namespace|versionid|legalfoundation.*|localid)$/i;
+const SKIP=/^(x|y|_uso|gml_id|fid|id|geom|geometry|the_geom|shape|objectid|bbox|red|green|blue|value_0|inspireid.*|beginlifespanversion|endlifespanversion|.*namespace|versionid|legalfoundation.*|localid)$/i;
 const val=v=>typeof v==='number'?String(Math.round(v*100)/100).replace('.',','):typeof v==='object'?JSON.stringify(v):String(v);
 const brandInfo=p=>({'Jaar':p.ANY,'Datum':p.DATA_INCEN,'Gemeente':p.MUNICIPI,'Oppervlakte (ha)':p.AREA?Math.round(+p.AREA/1e4*10)/10:''});
 map.on('click',async ev=>{
-  if(KT.drawing) return;
+  if(KT.drawing||KT.kiezen) return;
   const info=document.getElementById('info'),act=LAYERS.filter(d=>d.wms&&map.hasLayer(d.wms));
   if(!act.length){info.innerHTML='<p class="s">Zet eerst een of meer lagen aan.</p>';return}
   info.innerHTML='<p class="s">Bezig met opvragen...</p>';
@@ -164,7 +164,7 @@ async function kansen(ctx){
   const kl=(cob&&(cob.class||txt(cob)))||'';
   const capv=cap?txt(cap):'';
   const capk=(/\b(I{1,3}|IV|V|VI{1,3}|VIII|[1-8])\b/.exec(capv)||[])[1]||'';
-  const num=o=>{if(!o) return null;const v=Object.entries(o).find(([k,v])=>/value|gray|band|pixel|valor/i.test(k)&&!isNaN(parseFloat(v)));return v?parseFloat(v[1]):null};
+  const num=o=>{if(!o) return null;const e=Object.entries(o).filter(([k,v])=>!/^(x|y|objectid|fid|id)$/i.test(k)&&v!==''&&!isNaN(parseFloat(v))),v=e.find(([k])=>/value|gray|band|pixel|valor|al[cç][aà]ria|height/i.test(k))||e[0];return v?parseFloat(v[1]):null};
   const cv=num(c),vh=num(veg);
   const tips=[];
   const uso=sp?._uso||'';

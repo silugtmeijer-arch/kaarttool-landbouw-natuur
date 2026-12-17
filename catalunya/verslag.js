@@ -10,23 +10,9 @@ const ORTO='https://geoserveis.icgc.cat/servei/catalunya/orto-territorial/wms';
 function loadImg(url){return new Promise((res,rej)=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>res(i);i.onerror=()=>rej(new Error('laden mislukt'));i.src=url})}
 async function pool(items,n,fn){const out=new Array(items.length);let k=0;await Promise.all(Array.from({length:Math.min(n,items.length)},async()=>{while(k<items.length){const i=k++;out[i]=await fn(items[i],i)}}));return out}
 
-// ---------- Gebied aanwijzen ----------
-let pts=[],poly=null,line=null;
-const st=document.getElementById('vstat'),setSt=t=>st.textContent=t;
-const redraw=()=>{line&&line.remove();line=null;if(pts.length&&!poly)line=L.polyline(pts,{color:'#d81b60',weight:3,dashArray:'6 4'}).addTo(map)};
-function maat(ll){const lat0=ll[0].lat*Math.PI/180,p=ll.map(q=>[q.lng*Math.PI/180*R*Math.cos(lat0),q.lat*Math.PI/180*R]);let a=0,o=0;
-  for(let i=0;i<p.length;i++){const j=(i+1)%p.length;a+=p[i][0]*p[j][1]-p[j][0]*p[i][1];o+=Math.hypot(p[j][0]-p[i][0],p[j][1]-p[i][1])}return {ha:Math.abs(a)/2/1e4,km:o/1000}}
-document.getElementById('vteken').onclick=()=>{wis();KT.drawing=true;map.getContainer().style.cursor='crosshair';setSt('Klik de hoekpunten van het gebied op de kaart. Klik op "Klaar" (of dubbelklik) als je rond bent.');document.getElementById('vklaar').hidden=false};
-const klaar=()=>{if(pts.length<3){setSt('Klik minstens 3 punten.');return}
-  KT.drawing=false;map.getContainer().style.cursor='';line&&line.remove();line=null;
-  poly=L.polygon(pts,{color:'#d81b60',weight:3,fill:false}).addTo(map);document.getElementById('vklaar').hidden=true;
-  const m=maat(pts);setSt(`Gebied: ca. ${nl(m.ha,1)} ha, omtrek ${nl(m.km,2)} km. Klik op "Maak verslag".`)};
-document.getElementById('vklaar').onclick=klaar;
-document.getElementById('vbeeld').onclick=()=>{wis();const b=map.getBounds().pad(-0.2);pts=[b.getNorthWest(),b.getNorthEast(),b.getSouthEast(),b.getSouthWest()];klaar()};
-function wis(){pts=[];poly&&poly.remove();poly=null;line&&line.remove();line=null;KT.drawing=false;map.getContainer().style.cursor='';document.getElementById('vklaar').hidden=true;setSt('')}
-document.getElementById('vwis').onclick=wis;
-map.on('click',e=>{if(!KT.drawing)return;pts.push(e.latlng);redraw()});
-map.on('dblclick',e=>{if(!KT.drawing)return;e.originalEvent.preventDefault();klaar()});
+const nlha=ll=>{const lat0=ll[0].lat*Math.PI/180,p=ll.map(q=>[q.lng*Math.PI/180*R*Math.cos(lat0),q.lat*Math.PI/180*R]);let a=0,o=0;
+  for(let i=0;i<p.length;i++){const j=(i+1)%p.length;a+=p[i][0]*p[j][1]-p[j][0]*p[i][1];o+=Math.hypot(p[j][0]-p[i][0],p[j][1]-p[i][1])}return {ha:Math.abs(a)/2/1e4,km:o/1000}};
+let setSt=()=>{};
 map.doubleClickZoom.disable();
 
 // ---------- Kaartbeelden ----------
@@ -39,9 +25,10 @@ function maakView(ll,pad=0.35){
 }
 const px=(v,q)=>{const [x,y]=ll2merc(q.lng,q.lat);return [(x-v.minx)/v.mpp,(v.maxy-y)/v.mpp]};
 const wmsUrl=(url,layer,v,extra={})=>url+'?'+new URLSearchParams({service:'WMS',version:'1.3.0',request:'GetMap',styles:'',crs:'EPSG:3857',bbox:[v.minx,v.miny,v.maxx,v.maxy].join(','),width:v.W,height:v.H,layers:layer,...extra});
-function afwerking(ctx,v,ll){
-  ctx.save();ctx.lineJoin='round';const p=ll.map(q=>px(v,q));
-  for(const [c,w] of [['#fff',6],['#d81b60',3]]){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();p.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.stroke()}
+function afwerking(ctx,v,rings){
+  ctx.save();ctx.lineJoin='round';
+  for(const ll of rings){const p=ll.map(q=>px(v,q));
+  for(const [c,w] of [['#fff',6],['#d81b60',3]]){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();p.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.stroke()}}
   const g=v.mpp*Math.cos(v.lat*Math.PI/180),want=W/5*g,mag=10**Math.floor(Math.log10(want)),len=[1,2,5,10].map(f=>f*mag).filter(x=>x<=want).pop()||mag,lp=len/g;
   ctx.fillStyle='rgba(255,255,255,.85)';ctx.fillRect(10,H-38,lp+20,28);ctx.fillStyle='#000';ctx.fillRect(20,H-18,lp,5);
   ctx.font='14px sans-serif';ctx.fillText(len>=1000?nl(len/1000)+' km':nl(len,0)+' m',22,H-22);
@@ -49,26 +36,30 @@ function afwerking(ctx,v,ll){
 }
 async function naarJpg(cv){const b=await new Promise((res,rej)=>{try{cv.toBlob(res,'image/jpeg',0.85)}catch(e){rej(e)}});return new Uint8Array(await b.arrayBuffer())}
 // laag: null = alleen luchtfoto; {orto:'laagnaam'} = historische foto; {url,layer} = WMS over luchtfoto
-async function kaart(v,ll,laag){
+async function kaart(v,rings,laag){
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;const ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
   const foto=await loadImg(wmsUrl(ORTO,laag?.orto||'ortofoto_color_vigent',v,{format:'image/jpeg'}));ctx.drawImage(foto,0,0,W,H);
   if(laag?.url){ctx.fillStyle='rgba(255,255,255,.25)';ctx.fillRect(0,0,W,H);const im=await loadImg(wmsUrl(laag.url,laag.layer,v,{format:'image/png',transparent:'true'}));ctx.globalAlpha=0.75;ctx.drawImage(im,0,0,W,H);ctx.globalAlpha=1}
-  afwerking(ctx,v,ll);return naarJpg(cv);
+  afwerking(ctx,v,rings);return naarJpg(cv);
 }
 
 // ---------- Meetpunten en samenvatting ----------
 function binnen(p,pl){let c=false;for(let i=0,j=pl.length-1;i<pl.length;j=i++){const [xi,yi]=pl[i],[xj,yj]=pl[j];if(((yi>p[1])!==(yj>p[1]))&&(p[0]<(xj-xi)*(p[1]-yi)/(yj-yi)+xi))c=!c}return c}
-function meetpunten(v,ll){const pp=ll.map(q=>px(v,q)),xs=pp.map(p=>p[0]),ys=pp.map(p=>p[1]);
-  for(let n=4;n<12;n++){const out=[];const dx=(Math.max(...xs)-Math.min(...xs))/n,dy=(Math.max(...ys)-Math.min(...ys))/n;
-    for(let i=0;i<n;i++)for(let j=0;j<n;j++){const p=[Math.min(...xs)+dx*(i+.5),Math.min(...ys)+dy*(j+.5)];if(binnen(p,pp))out.push(p.map(Math.round))}
-    if(out.length>=12)return out.slice(0,16)}
-  return [pp.reduce((a,p)=>[a[0]+p[0]/pp.length,a[1]+p[1]/pp.length],[0,0]).map(Math.round)]}
-const SKIP=/^(_uso|gml_id|fid|id|objectid|uuid|identifier|localid|namespace|versionid|bbox|shape|geom|geometry|the_geom|value_0|red|green|blue|inspireid.*|beginlifespanversion|endlifespanversion|legalfoundation.*|.*namespace)$/i;
+// ~16 meetpunten in een regelmatig raster binnen het perceel (rings = [[{lat,lng}...]])
+function meetpunten(rings,n=16){const R2=rings.map(ll=>ll.map(q=>ll2merc(q.lng,q.lat))),pp=R2.flat(),xs=pp.map(p=>p[0]),ys=pp.map(p=>p[1]);
+  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),in_=p=>R2.some(r=>binnen(p,r));
+  for(let k=4;k<14;k++){const out=[];const dx=(x1-x0)/k,dy=(y1-y0)/k;
+    for(let i=0;i<k;i++)for(let j=0;j<k;j++){const p=[x0+dx*(i+.5),y0+dy*(j+.5)];if(in_(p))out.push(p)}
+    if(out.length>=Math.min(n,12)){const st=Math.max(1,out.length/n);return Array.from({length:Math.min(n,out.length)},(_,i)=>out[Math.floor(i*st)])}}
+  return [[(x0+x1)/2,(y0+y1)/2]]}
+KT.meetpunten=meetpunten;
+const SKIP=/^(x|y|_uso|gml_id|fid|id|objectid|uuid|identifier|localid|namespace|versionid|bbox|shape|geom|geometry|the_geom|value_0|red|green|blue|inspireid.*|beginlifespanversion|endlifespanversion|legalfoundation.*|.*namespace)$/i;
 const VAL=/^(GRAY_INDEX|value|value_list|waarde|Band1|pixel|PALETTE_INDEX)$/i;
 const leeg=v=>v===null||v===''||v===undefined||(typeof v==='number'&&(v<=-9999||Math.abs(v)>1e20));
-async function meet(d,layer,v,p){
-  const [lon,lat]=merc2ll(v.minx+p[0]*v.mpp,v.maxy-p[1]*v.mpp);
-  const ctx={bbox:[v.minx,v.miny,v.maxx,v.maxy].join(','),w:v.W,h:v.H,i:p[0],j:p[1],ll:L.latLng(lat,lon)};
+// p = [x,y] in EPSG:3857
+async function meet(d,layer,p){
+  const [lon,lat]=merc2ll(p[0],p[1]),m=20;
+  const ctx={bbox:[p[0]-m,p[1]-m,p[0]+m,p[1]+m].join(','),w:41,h:41,i:20,j:20,ll:L.latLng(lat,lon)};
   try{const pr=(await KT.gfi(d,layer,ctx))[0];if(!pr)return null;const o={};
     for(const [k,x] of Object.entries(pr)){if(k==='_uso'){o._uso=x;continue}if(SKIP.test(k)||leeg(x)||typeof x==='object')continue;o[VAL.test(k)?'Waarde':k]=x}
     return Object.keys(o).length?o:null}catch(e){return null}}
@@ -83,23 +74,22 @@ function samenvat(rs){
 async function legenda(url){try{const b=await (await fetch(url)).blob();if(!b.type.startsWith('image'))return null;const bm=await createImageBitmap(b);
   const cv=document.createElement('canvas');cv.width=bm.width;cv.height=bm.height;const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,bm.width,bm.height);c.drawImage(bm,0,0);
   return {data:await naarJpg(cv),w:bm.width,h:bm.height}}catch(e){return null}}
-async function plaatsnaam(ll){try{const c=ll.reduce((a,q)=>[a[0]+q.lat/ll.length,a[1]+q.lng/ll.length],[0,0]);
+async function plaatsnaam(ll){if(!ll.length)return '';try{const c=ll.reduce((a,q)=>[a[0]+q.lat/ll.length,a[1]+q.lng/ll.length],[0,0]);
   const j=await (await fetch(`https://eines.icgc.cat/geocodificador/invers?lat=${c[0]}&lon=${c[1]}&size=1`)).json();const p=j.features?.[0]?.properties||{};return [p.municipi,p.comarca].filter(Boolean).join(', ')}catch(e){return ''}}
 
 let docxLib=null;
 async function laadDocx(){if(window.docx)return window.docx;if(!docxLib)docxLib=new Promise((res,rej)=>{const s=document.createElement('script');s.src='../lib/docx-8.5.0.umd.js';s.onload=()=>res(window.docx);s.onerror=()=>rej(new Error('Word-module niet geladen'));document.head.appendChild(s)});return docxLib}
 
-document.getElementById('vmaak').onclick=async()=>{
-  if(!poly){setSt('Wijs eerst een gebied aan.');return}
-  const knop=document.getElementById('vmaak');knop.disabled=true;
-  try{await maakVerslag(poly.getLatLngs()[0])}catch(e){console.error(e);setSt('Verslag maken mislukt: '+e.message)}finally{knop.disabled=false}
-};
+// opts: {percelen:[{naam,rings}], naam, status:fn, extra:async(H)=>[...]} ; eigen hoofdstukken na 'Gebied en werkwijze'
+KT.verslag=async opts=>{setSt=opts.status||(()=>{});try{return await maakVerslag(opts)}finally{setSt=()=>{}}};
 
-async function maakVerslag(ll){
+async function maakVerslag({percelen,naam:nm,extra:extraFn}){
   const D=await laadDocx();
   const {Document,Packer,Paragraph,TextRun,HeadingLevel,ImageRun,Table,TableRow,TableCell,WidthType}=D;
-  const naam=document.getElementById('vnaam').value.trim()||'gebied';
-  const v=maakView(ll),mp=meetpunten(v,ll),m=maat(ll);
+  const naam=(nm||'').trim()||'Mijn bedrijf';
+  const rings=percelen.flatMap(pc=>pc.rings),ll=rings.flat();
+  const v=maakView(ll),mp=percelen.flatMap((pc,pi)=>meetpunten(pc.rings,16).map(p=>({p,pi})));
+  const m={ha:percelen.reduce((s,pc)=>s+(pc.ha>0?pc.ha:pc.rings.reduce((a,r)=>a+nlha(r).ha,0)),0)};
   const plaats=await plaatsnaam(ll);
   const datum=new Date().toLocaleDateString('nl-NL',{day:'numeric',month:'long',year:'numeric'});
   const B=[];let kaartNr=0;const mislukt=[];
@@ -110,7 +100,7 @@ async function maakVerslag(ll){
   const img=(data,w,h)=>new Paragraph({children:[new ImageRun({data,transformation:{width:w,height:h}})]});
   const cap=t=>new Paragraph({children:[new TextRun({text:t,italics:true,size:18})],spacing:{after:160}});
   const tabel=(rows,kop)=>new Table({width:{size:100,type:WidthType.PERCENTAGE},rows:[...(kop?[new TableRow({tableHeader:true,children:kop.map(k=>new TableCell({children:[new Paragraph({children:[new TextRun({text:k,bold:true})]})],shading:{fill:'E8EFE9'}}))})]:[]),...rows.map(r=>new TableRow({children:r.map(c=>new TableCell({children:[new Paragraph(String(c))]}))}))]});
-  const kaartBlok=async(laag,bijschrift)=>{try{const d=await kaart(v,ll,laag);B.push(img(d,600,Math.round(600*H/W)),cap(`Kaart ${++kaartNr}. ${bijschrift}`));return true}catch(e){mislukt.push(bijschrift.split(/[.,(]/)[0]);B.push(P(`(Kaart niet beschikbaar: ${bijschrift})`,{italics:true}));return false}};
+  const kaartBlok=async(laag,bijschrift)=>{try{const d=await kaart(v,rings,laag);B.push(img(d,600,Math.round(600*H/W)),cap(`Kaart ${++kaartNr}. ${bijschrift}`));return true}catch(e){mislukt.push(bijschrift.split(/[.,(]/)[0]);B.push(P(`(Kaart niet beschikbaar: ${bijschrift})`,{italics:true}));return false}};
 
   // 1. Lagen bemonsteren: huidige keuze per laag plus vaste lagen voor de kansen
   const L_=id=>LAYERS.find(d=>d.id===id);
@@ -119,8 +109,9 @@ async function maakVerslag(ll){
     .map(([id,n])=>({d:L_(id),name:n})).filter(t=>t.d);
   const taken=[...kern.map(d=>({d,name:d.cur.name})),...extra.filter(t=>!kern.some(d=>d===t.d&&d.cur.name===t.name))];
   let klaarN=0;setSt(`Kaartlagen bevragen op ${mp.length} meetpunten (0 van ${taken.length})...`);
-  const uit=await pool(taken,3,async t=>{const rs=await pool(mp,4,p=>meet(t.d,t.name,v,p));setSt(`Kaartlagen bevragen op ${mp.length} meetpunten (${++klaarN} van ${taken.length})...`);return {...t,s:samenvat(rs)}});
-  const U=(id,n)=>uit.find(u=>u.d.id===id&&u.name===n)?.s;
+  const uit=await pool(taken,3,async t=>{const rs=await pool(mp,6,q=>meet(t.d,t.name,q.p));t.per=percelen.map((_,pi)=>samenvat(rs.filter((x,k)=>mp[k].pi===pi)));setSt(`Kaartlagen bevragen op ${mp.length} meetpunten (${++klaarN} van ${taken.length})...`);return {...t,s:samenvat(rs)}});
+  const U=(id,n)=>uit.find(u=>u.d.id===id&&u.name===n)?.s,UP=(id,n)=>uit.find(u=>u.d.id===id&&u.name===n)?.per;
+  let hN=0;const H1=t=>Hd(`${++hN}. ${t}`);
   const gem=s=>{const r=s?.rows.find(r=>r[0]==='Waarde');return r?r[2]:undefined};
   const pct=s=>s?Math.round(100*s.hit/s.n):0;
   const top=(s,k)=>s?.rows.find(r=>r[0]===k)?.[1]||'';
@@ -137,10 +128,10 @@ async function maakVerslag(ll){
 
   // Titel en samenvatting
   B.push(new Paragraph({text:'Gebiedsanalyse '+naam,heading:HeadingLevel.TITLE}),
-    P(`Kaartlagen en luchtfoto's door de tijd · ${plaats?plaats+' · ':''}ca. ${nl(m.ha,1)} ha · ${datum}`,{color:'555555'}),
+    P(`${percelen.length} ${percelen.length===1?'perceel':'percelen'} · ${plaats?plaats+' · ':''}ca. ${nl(m.ha,1)} ha · ${datum}`,{color:'555555'}),
     P('Automatisch gemaakt met Gebiedsanalyse Catalonië (GAC, prototype). Controleer de conclusies en vul de duiding aan.',{italics:true,color:'555555'}));
-  B.push(Hd('1. Samenvatting'));
-  const sam=[`Het gebied is ongeveer ${nl(m.ha,1)} ha groot (omtrek ${nl(m.km,2)} km)${plaats?` en ligt in ${plaats}`:''}.`];
+  B.push(H1('Samenvatting'));
+  const sam=[`${percelen.length} ${percelen.length===1?'perceel':'percelen'}, samen ongeveer ${nl(m.ha,1)} ha${plaats?`, in ${plaats}`:''}.`];
   if(usos.length)sam.push(`SIGPAC-gebruik op de meetpunten: ${fr(nAgr)}% landbouw, ${fr(nWei)}% weide of struweelweide, ${fr(nBos)}% bos of struweel (${top(sp,'Gebruik')}).`);
   if(hel!==undefined)sam.push(`Gemiddelde perceelhelling ${nl(hel,0)}%.`);
   if(c24?.hit)sam.push(`Bodembedekking 2024: ${top(c24,'class')}.`);
@@ -155,33 +146,36 @@ async function maakVerslag(ll){
 
   // 2. Gebied en werkwijze
   setSt('Kaarten maken...');
-  B.push(Hd('2. Gebied en werkwijze'));
-  await kaartBlok(null,'Luchtfoto (ICGC, actueel) met het gebied in roze. Schaalbalk linksonder.');
-  B.push(P(`Het gebied is in de kaarttool aangewezen met ${ll.length} hoekpunten. Voor elke kaartlaag zijn ${mp.length} punten in een regelmatig raster binnen het gebied bevraagd. De tabellen hieronder vatten samen wat de lagen op die punten zeggen. Kleine afwijkingen tussen de punten kunnen gemist zijn.`));
+  B.push(H1('Bedrijf en werkwijze'));
+  await kaartBlok(null,'Luchtfoto (ICGC, actueel) met de percelen in roze. Schaalbalk linksonder.');
+  B.push(P(`De percelen komen uit "Mijn bedrijf" in de kaarttool (aangeklikt in SIGPAC, ingetekend of geïmporteerd). Per perceel zijn ongeveer 16 punten in een regelmatig raster bevraagd, ${mp.length} in totaal. De tabellen hieronder vatten samen wat de lagen op die punten zeggen, voor het hele bedrijf en per perceel. Kleine afwijkingen tussen de punten kunnen gemist zijn.`));
+  if(extraFn){setSt('Percelen, advies en simulatie...');const ex=await extraFn({Hd,P,PB,bullet,tabel,img,cap,hNr:()=>++hN});if(ex)B.push(...ex)}
 
   // 3. Per kaartlaag
-  B.push(Hd('3. Analyse per kaartlaag'));
+  B.push(H1('Analyse per kaartlaag'));const hK=hN;
   let nr=0;
   for(const d of kern){
     const s=U(d.id,d.cur.name);setSt(`Kaart: ${d.name}...`);
-    B.push(Hd(`3.${++nr} ${d.name}`,2));
+    B.push(Hd(`${hK}.${++nr} ${d.name}`,2));
     await kaartBlok({url:d.url,layer:d.cur.name},`${d.name}${d.subs.length>1?' ('+d.cur.title+')':''}, over de luchtfoto.`);
     const lg=await legenda(KT.legUrl(d));
     if(lg&&lg.h<=1400&&lg.w>20){const w=Math.min(lg.w,420),h=Math.round(lg.h*w/lg.w);B.push(P('Legenda',{bold:true}),img(lg.data,w,Math.min(h,700)))}
     const ux=d.cur.uitleg||d.subs[0].uitleg;if(ux)B.push(PB('Wat is dit?',ux));
     if(s){B.push(PB('Wat zie je?',s.hit?`Op ${s.hit} van de ${s.n} meetpunten geeft deze laag gegevens.`:'Op geen van de meetpunten geeft deze laag gegevens.'));
-      if(s.rows.length)B.push(tabel(s.rows.map(r=>[r[0],r[1]]),['Kenmerk','Op de meetpunten']))}
+      if(s.rows.length)B.push(P('Hele bedrijf',{bold:true}),tabel(s.rows.map(r=>[r[0],r[1]]),['Kenmerk','Op de meetpunten']));
+      const per=UP(d.id,d.cur.name);
+      if(percelen.length>1&&s.hit&&per)B.push(P('Per perceel',{bold:true}),tabel(percelen.map((pc,pi)=>{const ps=per[pi];return [pc.naam,ps.hit?ps.rows.slice(0,3).map(r=>(r[0]==='Waarde'?'':r[0]+': ')+r[1]).join(' | '):'geen gegevens']}),['Perceel','Op de meetpunten in het perceel']))}
   }
 
   // 4. Luchtfoto's door de tijd
-  B.push(Hd("4. Luchtfoto's: het gebied door de tijd"));
+  B.push(H1("Luchtfoto's: het gebied door de tijd"));const hL=hN;
   B.push(P("Luchtfoto's van het ICGC met het gebied in roze. De oudste (1945-1946 en 1956-1957) komen van Amerikaanse vluchten. Let op akkers, terrassen en weiden die later dichtgroeien, en op bosranden, paden en bebouwing. Vul bij elke foto zelf in wat je ziet."));
   const jaren=[['1945-1946','ortofoto_blanc_i_negre_1945-1946'],['1956-1957','ortofoto_blanc_i_negre_1956-1957'],['1970-1977','ortofoto_blanc_i_negre_1970-1977'],['1983-1989','ortofoto_blanc_i_negre_1983-1989'],['2000-2003','ortofoto_color_2000-2003'],['2010','ortofoto_color_2010'],['Nu','ortofoto_color_vigent']];
-  let tn=0;for(const [j,n] of jaren){setSt(`Luchtfoto ${j}...`);B.push(Hd(`4.${++tn} ${j}`,2));if(await kaartBlok({orto:n},`Luchtfoto ${j} (ICGC).`))B.push(PB('Wat zie je?','(vul aan)'))}
-  B.push(Hd(`4.${++tn} Tijdlijn`,2),tabel(jaren.map(([j])=>[j,'']),['Periode','Wat verandert er in het gebied?']));
+  let tn=0;for(const [j,n] of jaren){setSt(`Luchtfoto ${j}...`);B.push(Hd(`${hL}.${++tn} ${j}`,2));if(await kaartBlok({orto:n},`Luchtfoto ${j} (ICGC).`))B.push(PB('Wat zie je?','(vul aan)'))}
+  B.push(Hd(`${hL}.${++tn} Tijdlijn`,2),tabel(jaren.map(([j])=>[j,'']),['Periode','Wat verandert er in het gebied?']));
 
   // 5. Kansen
-  B.push(Hd('5. Kansen voor boer, overheid en gebiedsproject'));
+  B.push(H1('Kansen voor boer, overheid en gebiedsproject'));
   const k=[];
   if(nWei||nBos||(vh!==undefined&&vh>0.5))k.push('Begrazing tegen brand (silvopastoralisme): weiden, struweel en open bos lenen zich voor schapen, geiten of koeien. Dat houdt de brandstof laag en levert vlees, kaas of melk op. Aansluiten bij Ramats de Foc (kuddes die brandgevoelige zones begrazen, met eigen productlabel) en bij het brandpreventieplan van Pioneers of Our Time.');
   if(vh!==undefined&&vh>0.5&&vh<4)k.push(`Ladderbrandstof: de vegetatie is gemiddeld ${nl(vh,1)} m hoog. Struiken van 0,5 tot 4 m laten vuur naar de boomkronen klimmen. Begrazing, maaien of dunnen verlaagt dat risico.`);
@@ -207,7 +201,7 @@ async function maakVerslag(ll){
   }
 
   // 6. Gespreksagenda
-  B.push(Hd('6. Gespreksagenda'));
+  B.push(H1('Gespreksagenda'));
   ['Wie is eigenaar en wie gebruikt de grond? Eigenaren zijn geen open data; perceelnummers staan in SIGPAC en het kadaster.',
    'Welke percelen geeft de boer op in de verzamelaanvraag (DUN), en welke GLB-eco-regelingen gebruikt hij al?',
    'Is er belangstelling voor begrazing van bos en struweel (Ramats de Foc), en wat is daarvoor nodig: water, rasters, een herder, afzet?',
@@ -218,18 +212,17 @@ async function maakVerslag(ll){
    'Welk eindbeeld hebben boer, gemeente en gebiedsproject over tien jaar?'].forEach(t=>B.push(bullet(t)));
 
   // 7. Bronnen
-  B.push(Hd('7. Bronnen en beperkingen'));
+  B.push(H1('Bronnen en beperkingen'));
   ['Luchtfoto\'s, bodemkaart, landbouwgeschiktheid, bodembedekking, LiDAR-hoogte en vegetatiehoogte, bosvoorraad: Institut Cartogràfic i Geològic de Catalunya (ICGC).',
    'Natura 2000, PEIN, bosbeheer, water en SIGPAC-landgebruik: Infraestructura de Dades Espacials de Catalunya (IDEC, Generalitat).',
    'SIGPAC-percelen: Ministerio de Agricultura, Pesca y Alimentación (MAPA) en de SIGPAC-consultadienst.',
-   `Beperkingen: de analyse gebruikt ${mp.length} meetpunten; de bosvoorraad is van 2016-2017; de bodemkaart 1:25.000 dekt niet heel Catalonië. Gewasaangifte (DUN), brandhistorie, habitats en begrazing zitten nog niet in deze lagen. De tekst is automatisch samengesteld en vraagt om eigen duiding.`].forEach(t=>B.push(bullet(t)));
+   `Beperkingen: de analyse gebruikt ongeveer 16 meetpunten per perceel (${mp.length} in totaal); de premies zijn indicatief (bedragen 2025, PEPAC-fiches); de bosvoorraad is van 2016-2017; de bodemkaart 1:25.000 dekt niet heel Catalonië. Gewasaangifte (DUN), brandhistorie, habitats en begrazing zitten nog niet in deze lagen. De tekst is automatisch samengesteld en vraagt om eigen duiding.`].forEach(t=>B.push(bullet(t)));
 
   setSt('Word-bestand maken...');
   const doc=new Document({creator:'Gebiedsanalyse Catalonië (GAC)',title:'Gebiedsanalyse '+naam,styles:{default:{document:{run:{font:'Calibri',size:22}}}},sections:[{children:B}]});
   const blob=await Packer.toBlob(doc);
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`Gebiedsanalyse_${naam.replace(/[^\w-]+/g,'_')}.docx`;document.body.appendChild(a);a.click();a.remove();
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`GAC_${naam.replace(/[^\w-]+/g,'_')}.docx`;document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),60000);
-  setSt(`Klaar: ${a.download} is gedownload (${kaartNr} kaarten${mislukt.length?'; niet gelukt: '+mislukt.join(', '):''}).`);
-  const pv=document.getElementById('vprev');pv.hidden=false;pv.innerHTML='<summary>Samenvatting uit het verslag</summary><ul>'+sam.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>';
+  return {bestand:a.download,kaarten:kaartNr,mislukt,sam};
 }
 })();
