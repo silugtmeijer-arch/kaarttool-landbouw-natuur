@@ -50,7 +50,7 @@ details p,details li{color:var(--muted)}
     <label>Grond telt mee binnen <input type="number" id="landR" value="1000" min="300" max="3000" step="100" style="width:70px"> m van het erf</label>
   </div>
   <button id="run">Analyse starten</button> <button id="csv" class="sec" disabled>Download CSV</button>
-  <div id="status"></div>
+  <div id="status">De analyse van alle 11 gebieden duurt ongeveer 5 minuten.</div>
 
   <h2>2. Filter</h2>
   <div class="filters">
@@ -229,7 +229,7 @@ function render(){
   const v=visible();gErf.clearLayers();
   v.forEach(e=>L.circleMarker(toLL([e.x,e.y]),{radius:6,color:'#fff',weight:1.5,fillColor:'#b3261e',fillOpacity:.9}).bindPopup(`<b>${esc(e.adres||'Erf zonder woonadres')}</b><br>${esc(e.postcode||'')} ${esc(e.plaats||'')}<br>${esc(e.gebied)}: ${esc(e.lig)}${e.d?` (${e.d} m)`:''}<br>Stallen/schuren: ${e.n}, ${e.stal} m²<br>Grond in N2000 binnen bereik: ${e.hN.toFixed(1)} ha<br>Grond in zone binnen bereik: ${e.hZ.toFixed(1)} ha`).addTo(gErf));
   $('sum').textContent=ERVEN.length?`${v.length} van ${ERVEN.length} erven voldoen aan het filter.`:'';
-  $('tbl').innerHTML=v.length?`<tr><th>Adres</th><th>Gebied</th><th>Ligging</th><th>ha N2000</th><th>ha zone</th><th>Aansluiting</th></tr>`+v.map(e=>`<tr data-id="${e.id}"><td>${esc(e.adres||'-')}<br><span style="color:#5b6168">${esc(e.postcode||'')} ${esc(e.plaats||'')}</span></td><td>${esc(e.gebied)}</td><td><span class="tag ${e.lig==='in N2000'?'t-in':e.lig==='in zone'?'t-zone':'t-nabij'}">${esc(e.lig)}</span></td><td>${e.hN.toFixed(1)}</td><td>${e.hZ.toFixed(1)}</td><td><select data-id="${e.id}" aria-label="Netaansluiting">${NET_OPTS.map(([k,t])=>`<option value="${k}"${(net[e.id]||'')===k?' selected':''}>${t}</option>`).join('')}</select></td></tr>`).join(''):'';
+  $('tbl').innerHTML=v.length?`<tr><th>Adres</th><th>Gebied</th><th>Ligging</th><th title="Landbouwgrond in Natura 2000 binnen het ingestelde bereik van het erf, van welk bedrijf dan ook">ha N2000 in bereik</th><th title="Landbouwgrond in de 500 m-zone binnen het ingestelde bereik van het erf">ha zone in bereik</th><th>Aansluiting</th></tr>`+v.map(e=>`<tr data-id="${e.id}"><td>${esc(e.adres||'-')}<br><span style="color:#5b6168">${esc(e.postcode||'')} ${esc(e.plaats||'')}</span></td><td>${esc(e.gebied)}</td><td><span class="tag ${e.lig==='in N2000'?'t-in':e.lig==='in zone'?'t-zone':'t-nabij'}">${esc(e.lig)}</span></td><td>${e.hN.toFixed(1)}</td><td>${e.hZ.toFixed(1)}</td><td><select data-id="${e.id}" aria-label="Netaansluiting">${NET_OPTS.map(([k,t])=>`<option value="${k}"${(net[e.id]||'')===k?' selected':''}>${t}</option>`).join('')}</select></td></tr>`).join(''):'';
 }
 $('tbl').addEventListener('change',ev=>{const s=ev.target.closest('select');if(!s)return;if(s.value)net[s.dataset.id]=s.value;else delete net[s.dataset.id];localStorage.setItem(NET_KEY,JSON.stringify(net));render()});
 $('tbl').addEventListener('click',ev=>{if(ev.target.closest('select'))return;const tr=ev.target.closest('tr[data-id]');if(!tr)return;const e=ERVEN.find(x=>x.id===tr.dataset.id);if(e)map.setView(toLL([e.x,e.y]),15)});
