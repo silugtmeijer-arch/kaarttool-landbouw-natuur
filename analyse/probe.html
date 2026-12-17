@@ -7,6 +7,8 @@ const PTS=(H.get('pts')||'').split(';').filter(Boolean).map(s=>{const [n,a,b]=s.
 const map=L.map('m').setView([+(H.get('c')||'52.295,5.49').split(',')[0],+(H.get('c')||'52.295,5.49').split(',')[1]],+(H.get('z')||13));
 L.tileLayer('https://service.pdok.nl/hwh/luchtfotorgb/wmts/v1_0/Actueel_orthoHR/EPSG:3857/{z}/{x}/{y}.jpeg',{maxZoom:19}).addTo(map);
 if(H.get('ov')){const [u,l]=H.get('ov').split('|');L.tileLayer.wms(u,{layers:l,format:'image/png',transparent:true,version:'1.3.0',opacity:+(H.get('op')||.6)}).addTo(map)}
+const POLY=(H.get('poly')||'').split(';').filter(Boolean).map(s=>s.split(',').map(Number));
+if(POLY.length){L.polygon(POLY,{color:'#fff',weight:3,fill:false}).addTo(map);const g=+(H.get('grid')||0);if(g){const la=POLY.map(p=>p[0]),lo=POLY.map(p=>p[1]);const inside=(y,x)=>{let c=false;for(let i=0,j=POLY.length-1;i<POLY.length;j=i++){const [yi,xi]=POLY[i],[yj,xj]=POLY[j];if((yi>y)!=(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c};let k=0;for(let a=0;a<g;a++)for(let b=0;b<g;b++){const y=Math.min(...la)+(a+.5)*(Math.max(...la)-Math.min(...la))/g,x=Math.min(...lo)+(b+.5)*(Math.max(...lo)-Math.min(...lo))/g;if(inside(y,x))PTS.push({n:'g'+(k++),lat:+y.toFixed(5),lon:+x.toFixed(5)})}}}
 PTS.forEach(p=>L.marker([p.lat,p.lon]).addTo(map).bindTooltip(p.n,{permanent:true}));
 const P='https://service.pdok.nl/';
 const SV=[['bodem',P+'bzk/bro-bodemkaart/wms/v1_0',['soilarea']],['gw',P+'bzk/bro-grondwaterspiegeldiepte/wms/v2_0',null],['geo',P+'bzk/bro-geomorfologischekaart/wms/v2_0',null],['ahn',P+'rws/ahn/wms/v1_0',['dtm_05m']],['fgr',P+'rvo/fysisch-geografische-regios/wms/v1_0',null],['nnn',P+'provincies/natuurnetwerk-nederland/wms/v1_0',null],['n2k',P+'rvo/natura2000/wms/v1_0',null],['brp',P+'rvo/gewaspercelen/wms/v1_0',['BrpGewas']],
@@ -20,7 +22,12 @@ async function gfi(u,l,p){const c=L.CRS.EPSG3857.project(L.latLng(p.lat,p.lon)),
  const L2={};for(const [id,u,only] of SV){try{L2[id]=only||await caps(u)}catch(e){L2[id]=[];out.push(id+' caps ERR '+e.message)}}
  for(const p of PTS){out.push('=== '+p.n+' '+p.lat+','+p.lon);
   await Promise.all(SV.map(async([id,u])=>{const r=await Promise.all(L2[id].map(async l=>[l,await gfi(u,l,p)]));p[id]=r}));
-  for(const [id] of SV)for(const [l,r] of p[id]){if(Array.isArray(r)&&!r.length)continue;out.push(id+'/'+l+': '+JSON.stringify(r))}}
+  if(H.get('compact')){const g=(id,l,k)=>{const r=(p[id]||[]).find(x=>x[0]===l);const f=r&&Array.isArray(r[1])&&r[1][0];return f?(k?f[k]:Object.values(f)[0]):'-'};
+   out.push([g('bodem','soilarea','soilcode'),'GHG '+g('gw','bro-grondwaterspiegeldieptemetingen-GHG'),'GLG '+g('gw','bro-grondwaterspiegeldieptemetingen-GLG'),g('geo','geomorphological_area','landformSubgroupDescription'),'AHN '+g('ahn','dtm_05m'),'NNN '+((p.nnn||[]).some(x=>Array.isArray(x[1])&&x[1].length)?'ja':'nee'),'N2k '+((p.n2k||[]).some(x=>Array.isArray(x[1])&&x[1].length)?'ja':'nee'),'BRP '+g('brp','BrpGewas','gewas'),...(p.rivm||[]).map(([l,r])=>l.replace(/^(rivm_|altr_)/,'').slice(0,14)+'='+(Array.isArray(r)&&r[0]?Object.values(r[0]).filter(v=>typeof v==='number').pop()??JSON.stringify(r[0]):'-'))].join(' | '))}
+  else for(const [id] of SV)for(const [l,r] of p[id]){if(Array.isArray(r)&&!r.length)continue;out.push(id+'/'+l+': '+JSON.stringify(r))}}
+ if(H.get('brpbox')){try{const base='https://api.pdok.nl/rvo/gewaspercelen/ogc/v1';const cs=await (await fetch(base+'/collections?f=json')).json();out.push('COLL '+cs.collections.map(c=>c.id).join(','));
+  for(const bb of H.get('brpbox').split(';')){const [nm,b]=bb.split(':');const j=await (await fetch(base+'/collections/'+(H.get('coll')||cs.collections[0].id)+'/items?f=json&limit=1000&bbox='+b)).json();const t={};let n=0;for(const f of j.features||[]){const pr=f.properties;n++;const k=(pr.gewas||pr.gewasomschrijving||JSON.stringify(pr).slice(0,60))+' ['+(pr.category||pr.gewasgroep||'')+']';t[k]=(t[k]||0)+1}
+  out.push('BRPBOX '+nm+' n='+n+' props='+(j.features&&j.features[0]?Object.keys(j.features[0].properties).join(','):'')+' :: '+Object.entries(t).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' x'+v).join('; '))}}catch(e){out.push('BRPBOX ERR '+e.message)}}
  document.getElementById('o').textContent=out.join('\n');document.title='KLAAR';
 })();
 </script></body></html>
