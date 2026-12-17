@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kaarttool landbouw en natuur</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#fff;--ink:#14161a;--muted:#5b6168;--line:#e2e4e6;--acc:#2f6b3a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg);display:grid;grid-template-columns:340px 1fr;height:100vh}
+aside{overflow:auto;border-right:1px solid var(--line);padding:16px}
+h1{font-size:20px;margin:0 0 4px}
+h2{font-size:14px;margin:18px 0 8px;color:var(--muted);font-weight:600}
+p.s{margin:0 0 12px;color:var(--muted);font-size:13px}
+#map{height:100%}
+form{display:flex;gap:6px}
+input[type=search]{flex:1;font-size:15px;padding:8px;border:1px solid var(--line);border-radius:6px}
+button{font:inherit;padding:8px 12px;border:0;border-radius:6px;background:var(--acc);color:#fff;cursor:pointer}
+#hits{list-style:none;margin:4px 0 0;padding:0}
+#hits li{padding:6px 4px;cursor:pointer;border-bottom:1px solid var(--line);font-size:13px}
+#hits li:hover{background:#f3f5f3}
+.lay{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px}
+.lay label{display:flex;gap:8px;align-items:center;font-weight:600}
+.lay .grp{font-size:11px;color:var(--muted);font-weight:400;margin-left:auto}
+.lay select,.lay input[type=range]{width:100%;margin-top:6px}
+.lay select{font-size:13px;padding:4px}
+.lay .st{font-size:12px;color:#a33}
+.lay img{max-width:100%;margin-top:6px;display:none}
+.lay.on img{display:block}
+#info{font-size:13px}
+#info table{width:100%;border-collapse:collapse;margin-bottom:10px}
+#info th{text-align:left;background:#f3f5f3;padding:4px 6px}
+#info td{padding:3px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+#info td:first-child{color:var(--muted);width:45%}
+@media(max-width:760px){body{grid-template-columns:1fr;grid-template-rows:55vh 1fr}#map{order:-1}aside{border:0}}
+</style>
+</head>
+<body>
+<aside>
+  <h1>Kaarttool landbouw en natuur</h1>
+  <p class="s">Prototype. Open kaartlagen van PDOK over elkaar. Klik op de kaart voor perceelinformatie. Sommige lagen (zoals BRP) verschijnen pas als je ver genoeg inzoomt.</p>
+  <form id="zoek"><input type="search" id="q" placeholder="Zoek adres of plaats"><button>Zoek</button></form>
+  <ul id="hits"></ul>
+  <h2>Kaartlagen</h2>
+  <div id="layers"></div>
+  <h2>Informatie op klikpunt</h2>
+  <div id="info"><p class="s">Klik op de kaart. Alleen lagen die aan staan worden bevraagd.</p></div>
+  <p class="s">Bronnen: PDOK (Kadaster, RVO, BZK/BRO, Rijkswaterstaat, provincies). Open data.</p>
+</aside>
+<div id="map"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+{
+const P='https://service.pdok.nl/';
+// Kaartlagen. 'pref' = voorkeurslaag als die in de dienst bestaat; anders eerste laag.
+const LAYERS=[
+ {id:'brp',name:'Gewaspercelen (BRP)',grp:'Landbouw',url:P+'rvo/gewaspercelen/wms/v1_0',pref:'BrpGewas',op:.6,on:true},
+ {id:'bodem',name:'Bodemkaart 1:50.000',grp:'Abiotiek',url:P+'bzk/bro-bodemkaart/wms/v1_0',pref:'soilarea',op:.6},
+ {id:'gw',name:'Grondwaterspiegeldiepte (GHG/GLG/Gt)',grp:'Abiotiek',url:P+'bzk/bro-grondwaterspiegeldiepte/wms/v2_0',op:.6},
+ {id:'geo',name:'Geomorfologische kaart',grp:'Abiotiek',url:P+'bzk/bro-geomorfologischekaart/wms/v2_0',op:.6},
+ {id:'ahn',name:'Hoogte (AHN, maaiveld)',grp:'Abiotiek',url:P+'rws/ahn/wms/v1_0',pref:'dtm_05m',op:.7},
+ {id:'fgr',name:'Fysisch-geografische regio\'s',grp:'Landschap',url:P+'rvo/fysisch-geografische-regios/wms/v1_0',op:.5},
+ {id:'nnn',name:'Natuurnetwerk Nederland',grp:'Natuur',url:P+'provincies/natuurnetwerk-nederland/wms/v1_0',op:.5},
+ {id:'n2k',name:'Natura 2000',grp:'Natuur',url:P+'rvo/natura2000/wms/v1_0',op:.5,on:true}
+];
+const map=L.map('map',{zoomControl:true}).setView([52.53,5.62],13); // Flevopolder (BRP zichtbaar vanaf ca. 1:50.000)
+const brt=L.tileLayer(P+'brt/achtergrondkaart/wmts/v2_0/grijs/EPSG:3857/{z}/{x}/{y}.png',{maxZoom:19,maxNativeZoom:19,attribution:'Kadaster / PDOK'});
+const lucht=L.tileLayer(P+'hwh/luchtfotorgb/wmts/v1_0/Actueel_orthoHR/EPSG:3857/{z}/{x}/{y}.jpeg',{maxZoom:19,attribution:'Luchtfoto Beeldmateriaal.nl / PDOK'});
+brt.addTo(map);
+L.control.layers({'Topografie (grijs)':brt,'Luchtfoto actueel':lucht},null,{position:'topright'}).addTo(map);
+L.control.scale({imperial:false}).addTo(map);
+
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const box=document.getElementById('layers');
+
+async function caps(url){
+  const r=await fetch(url+'?service=WMS&request=GetCapabilities');
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  const x=new DOMParser().parseFromString(await r.text(),'text/xml');
+  return [...x.getElementsByTagName('Layer')].map(l=>{
+    const kids=[...l.children];
+    const nm=kids.find(c=>c.localName==='Name'), tt=kids.find(c=>c.localName==='Title');
+    const lg=l.querySelector('Style LegendURL OnlineResource');
+    return nm?{name:nm.textContent,title:tt?tt.textContent:nm.textContent,q:l.getAttribute('queryable')==='1',legend:lg?lg.getAttribute('xlink:href')||lg.getAttributeNS('http://www.w3.org/1999/xlink','href'):''}:null;
+  }).filter(Boolean);
+}
+
+LAYERS.forEach(d=>{
+  const el=document.createElement('div');el.className='lay';
+  el.innerHTML=`<label><input type="checkbox" id="c-${d.id}"> ${esc(d.name)} <span class="grp">${esc(d.grp)}</span></label>
+  <select id="s-${d.id}" aria-label="Sublaag"><option>laden...</option></select>
+  <input type="range" id="o-${d.id}" min="0" max="1" step="0.05" value="${d.op}" aria-label="Transparantie">
+  <div class="st" id="e-${d.id}"></div><img id="l-${d.id}" alt="Legenda">`;
+  box.appendChild(el);
+  const cb=el.querySelector('input[type=checkbox]'),sel=el.querySelector('select'),rng=el.querySelector('input[type=range]'),leg=el.querySelector('img');
+  d.wms=null;d.subs=[];
+  const make=()=>{
+    const s=d.subs[sel.selectedIndex]; if(!s) return;
+    if(d.wms) map.removeLayer(d.wms);
+    d.cur=s;
+    d.wms=L.tileLayer.wms(d.url,{layers:s.name,format:'image/png',transparent:true,version:'1.3.0',opacity:+rng.value,attribution:'PDOK'});
+    leg.src=s.legend||(d.url+'?service=WMS&version=1.3.0&request=GetLegendGraphic&format=image/png&layer='+encodeURIComponent(s.name));
+    if(cb.checked) d.wms.addTo(map);
+  };
+  cb.onchange=()=>{el.classList.toggle('on',cb.checked);if(!d.wms) return;cb.checked?d.wms.addTo(map):map.removeLayer(d.wms)};
+  sel.onchange=make;
+  rng.oninput=()=>d.wms&&d.wms.setOpacity(+rng.value);
+  caps(d.url).then(list=>{
+    d.subs=list;
+    sel.innerHTML=list.map(s=>`<option>${esc(s.title)} (${esc(s.name)})</option>`).join('');
+    const i=list.findIndex(s=>s.name===d.pref); sel.selectedIndex=i<0?0:i;
+    if(list.length<2) sel.style.display='none';
+    if(d.on){cb.checked=true;el.classList.add('on')}
+    make();
+  }).catch(e=>{el.querySelector('#e-'+d.id).textContent='Dienst niet bereikbaar: '+e.message;sel.style.display='none'});
+});
+
+// Klik: GetFeatureInfo op alle actieve lagen
+map.on('click',async ev=>{
+  const info=document.getElementById('info');
+  const act=LAYERS.filter(d=>d.wms&&map.hasLayer(d.wms));
+  if(!act.length){info.innerHTML='<p class="s">Zet eerst een of meer lagen aan.</p>';return}
+  info.innerHTML='<p class="s">Bezig met opvragen...</p>';
+  const sz=map.getSize(),b=map.getBounds(),sw=map.options.crs.project(b.getSouthWest()),ne=map.options.crs.project(b.getNorthEast());
+  const pt=map.latLngToContainerPoint(ev.latlng).round();
+  const res=await Promise.all(act.map(async d=>{
+    const u=d.url+'?'+new URLSearchParams({service:'WMS',version:'1.3.0',request:'GetFeatureInfo',layers:d.cur.name,query_layers:d.cur.name,styles:'',crs:'EPSG:3857',
+      bbox:[sw.x,sw.y,ne.x,ne.y].join(','),width:sz.x,height:sz.y,i:pt.x,j:pt.y,info_format:'application/json',feature_count:3});
+    try{const j=await (await fetch(u)).json();return {d,f:j.features||[]}}catch(e){return {d,f:[],err:1}}
+  }));
+  info.innerHTML=res.map(({d,f,err})=>{
+    const rows=f.flatMap(ft=>Object.entries(ft.properties||{}).filter(([k,v])=>v!==null&&v!==''&&!/^(gml_id|fid|id)$/i.test(k)).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`));
+    return `<table><tr><th colspan="2">${esc(d.name)}</th></tr>${rows.join('')||`<tr><td colspan="2">${err?'Kon niet opvragen':'Geen gegevens op dit punt'}</td></tr>`}</table>`;
+  }).join('')+`<p class="s">Punt: ${ev.latlng.lat.toFixed(5)}, ${ev.latlng.lng.toFixed(5)}</p>`;
+  L.popup().setLatLng(ev.latlng).setContent('Zie informatie links').openOn(map);
+});
+
+// Zoeken via PDOK Locatieserver
+document.getElementById('zoek').onsubmit=async e=>{
+  e.preventDefault();
+  const q=document.getElementById('q').value.trim(),ul=document.getElementById('hits');
+  if(!q) return;
+  try{
+    const j=await (await fetch('https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?rows=6&q='+encodeURIComponent(q))).json();
+    ul.innerHTML='';
+    (j.response?.docs||[]).forEach(dc=>{
+      const m=/POINT\(([\d.]+) ([\d.]+)\)/.exec(dc.centroide_ll||'');if(!m) return;
+      const li=document.createElement('li');li.textContent=dc.weergavenaam;
+      li.onclick=()=>{map.setView([+m[2],+m[1]],dc.type==='adres'?16:13);ul.innerHTML=''};
+      ul.appendChild(li);
+    });
+    if(!ul.children.length) ul.innerHTML='<li>Niets gevonden</li>';
+  }catch(err){ul.innerHTML='<li>Zoeken mislukt</li>'}
+};
+}
+</script>
+</body>
+</html>
