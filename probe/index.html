@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><title>probe</title><pre id=o></pre><script>
+const o=document.getElementById('o');const log=s=>o.textContent+=s+'\n';
+const U=[
+"https://gegevensmagazijn.tweedekamer.nl/OData/v4/2.0/Zaak?$top=3&$orderby=GestartOp desc&$filter=contains(Onderwerp,'stikstof')&$select=Nummer,Onderwerp,Soort,GestartOp,Titel",
+"https://gegevensmagazijn.tweedekamer.nl/OData/v4/2.0/Activiteit?$top=3&$orderby=Datum desc&$filter=Voortouwnaam eq 'Landbouw, Visserij, Voedselzekerheid en Natuur'&$select=Onderwerp,Datum,Soort,Nummer",
+"https://repository.overheid.nl/sru?query=(c.product-area==officielepublicaties AND dt.type==Staatsblad AND cql.textAndIndexes=\"stikstof\")&maximumRecords=3&sortKeys=dt.modified,,0",
+"https://repository.overheid.nl/sru?query=c.product-area==officielepublicaties and cql.textAndIndexes=stikstof&maximumRecords=2"
+];
+(async()=>{for(const u of U){try{const r=await fetch(u);const t=await r.text();log('## OK '+r.status+' '+u+'\n'+t.slice(0,1500))}catch(e){log('## FOUT '+u+' -> '+e.message)}}log('KLAAR')})();
+</script>
