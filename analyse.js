@@ -23,7 +23,10 @@ const bodemGroep=c=>{if(!c) return null;const s=String(c).replace(/^[a-z]+/,'');
   if(/^(M|R|K|E|aM|kM|pM|gM|Mn|Rn)/.test(s)) return 'klei';
   if(/^(Z|H|Y|X|zE|cZ|L)/.test(s)) return 'zand';
   return null};
-const vochtKlasse=gvg=>gvg==null?null:gvg<40?'nat':gvg<80?'vochtig':'droog';
+// BRO Gt-kaart: value_list is 1-based index in de legenda
+const GT=['Ia','Ic','IIa','IIb','IIc','IIIa','IIIb','IVu','IVc','Vao','Vad','Vbo','Vbd','VIo','VId','VIIo','VIId','VIIIo','VIIId'];
+const gtVocht=gt=>!gt?null:/^I{1,2}[a-c]?$/.test(gt)?'nat':/^(III|IV)/.test(gt)?'vochtig':/^(V|VI)[a-z]/.test(gt)?'matig droog':'droog';
+const GVG={nat:'minder dan 40 cm',vochtig:'ca. 40 tot 80 cm','matig droog':'ca. 40 tot 140 cm',droog:'meer dan 140 cm'};
 
 async function gfiProps(id,re,ll){
   const l=KT.simulatie.laagVan(id,re);if(!l) return null;
@@ -32,16 +35,17 @@ async function gfiProps(id,re,ll){
     bbox:[p.x-m,p.y-m,p.x+m,p.y+m].join(','),width:61,height:61,i:30,j:30,info_format:'application/json',feature_count:1});
   try{const j=await (await fetch(u)).json();return j.features?.[0]?.properties||{}}catch(e){return null}
 }
-const getal=o=>{if(!o) return null;const k=Object.keys(o).find(k=>/^(GRAY_INDEX|value|waarde|Band1|pixel)$/i.test(k));const v=k?o[k]:Object.values(o).find(v=>typeof v==='number');return typeof v==='number'&&v>-999?v:null};
+const getal=o=>{if(!o) return null;const k=Object.keys(o).find(k=>/^(value_list|GRAY_INDEX|value|waarde|Band1|pixel)$/i.test(k));const v=parseFloat(k?o[k]:Object.values(o).find(v=>!isNaN(parseFloat(v))));return isFinite(v)&&v>-999&&v<1e30?v:null};
 const tekst=(o,re)=>{if(!o) return null;const k=Object.keys(o).find(k=>re.test(k));return k?o[k]:null};
 
 async function analyseer(p){
   const S=KT.simulatie,lig=await S.ligging(p),ll=lig.ll||S.punt(p.geometry);
-  const [bodem,gvg,ahn]=await Promise.all([gfiProps('bodem',/soilarea/i,ll),gfiProps('gw',/GVG/i,ll),gfiProps('ahn',/dtm/i,ll)]);
+  const [bodem,gvg,ahn]=await Promise.all([gfiProps('bodem',/soilarea/i,ll),gfiProps('gw',/-GT$/i,ll),gfiProps('ahn',/dtm/i,ll)]);
   const code=tekst(bodem,/soilcode|bodemcode|code/i)||Object.values(bodem||{}).find(v=>typeof v==='string'&&/^[a-zA-Z]{1,4}\d{1,2}[A-Za-z]*$/.test(v))||null;
   const naam=tekst(bodem,/soilname|name|omschrijving|naam/i);
-  let g=getal(gvg);if(g!=null&&Math.abs(g)<5) g=Math.round(Math.abs(g)*100);
-  const groep=bodemGroep(code),vocht=vochtKlasse(g),h=getal(ahn);
+  const gi=getal(gvg),gt=gi?GT[Math.round(gi)-1]:null,vocht=gtVocht(gt);
+  const g=gt?'Gt '+gt+' ('+vocht+', GVG '+GVG[vocht]+' onder maaiveld)':null;
+  const groep=bodemGroep(code);let h=getal(ahn);if(h!=null) h=Math.round(h*100)/100;
   const gras=/gras/i.test(p.gewas||''),natuur=/natuur/i.test(p.gewas||'');
   const start=natuur?'3':gras?'0':'00';
   const doel=(lig.nnn||lig.nnnNabij||lig.ambitie)&&groep!=='klei'?'4':'3';
@@ -80,10 +84,10 @@ function toon(res){
     <table style="width:100%;border-collapse:collapse;margin-bottom:6px">
       <tr><td style="color:var(--muted);width:38%">Huidig gebruik (BRP)</td><td>${esc(r.p.gewas||'onbekend')}</td></tr>
       <tr><td style="color:var(--muted)">Bodem</td><td>${esc([r.code,r.naam].filter(Boolean).join(', ')||'onbekend')}${r.groep?' ('+r.groep+')':''}</td></tr>
-      <tr><td style="color:var(--muted)">Grondwater (GVG)</td><td>${r.g!=null?r.g+' cm onder maaiveld ('+r.vocht+')':'onbekend'}</td></tr>
+      <tr><td style="color:var(--muted)">Grondwater (Gt)</td><td>${r.g||'onbekend'}</td></tr>
       <tr><td style="color:var(--muted)">Maaiveldhoogte</td><td>${r.h!=null?r.h.toLocaleString('nl-NL',{maximumFractionDigits:2})+' m NAP':'onbekend'}</td></tr>
       <tr><td style="color:var(--muted)">Ligging en beleid</td><td>${r.ligTxt.map(esc).join('<br>')}</td></tr>
-      <tr><td style="color:var(--muted)">Kruidenrijk grasland</td><td>Van <b>${TYPE[r.start].naam}</b> naar <b>${TYPE[r.doel].naam}</b> (${TYPE[r.doel].soort}, ${TYPE[r.doel].ds} ton ds/ha). Ontwikkeltijd ${r.duur}. Zaadmengsel kiezen op ${r.groep||'bodem'} en ${r.vocht||'vocht'}.</td></tr>
+      <tr><td style="color:var(--muted)">Kruidenrijk grasland</td><td>Van <b>${TYPE[r.start].naam}</b> naar <b>${TYPE[r.doel].naam}</b> (${TYPE[r.doel].soort}, ${TYPE[r.doel].ds} ton ds/ha). Ontwikkeltijd ${r.duur}. Zaadmengsel kiezen op ${r.groep||'bodem'}${r.vocht?' en '+{nat:'natte',vochtig:'vochtige','matig droog':'matig droge',droog:'droge'}[r.vocht]+' grond':' en vochttoestand'}.</td></tr>
     </table>
     <ol style="margin:0 0 6px;padding-left:20px">${r.stappen.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>
     <p class="s" style="margin:0">Opbrengst daalt van meer dan 10 naar ${TYPE[r.doel].ds} ton ds/ha; voederwaarde 500-800 VEM/kg ds. Bij melkkoeien tot ca. 25% van het rantsoen blijft de melkproductie vrijwel gelijk.</p>
@@ -108,7 +112,7 @@ async function word(res){
       kids.push(new Table({width:{size:100,type:WidthType.PERCENTAGE},rows:[
         rij('Huidig gebruik (BRP)',r.p.gewas||'onbekend'),rij('Provincie',r.lig.prov||'onbekend'),
         rij('Bodem',[r.code,r.naam].filter(Boolean).join(', ')+(r.groep?' ('+r.groep+')':'')||'onbekend'),
-        rij('Grondwater (GVG)',r.g!=null?r.g+' cm onder maaiveld ('+r.vocht+')':'onbekend'),
+        rij('Grondwater (Gt)',r.g||'onbekend'),
         rij('Maaiveldhoogte',r.h!=null?r.h.toFixed(2)+' m NAP':'onbekend'),
         rij('Ligging en beleid',r.ligTxt.join('\n')),
         rij('Kruidenrijk grasland',`Van ${TYPE[r.start].naam} naar ${TYPE[r.doel].naam} (${TYPE[r.doel].soort}, ${TYPE[r.doel].ds} ton ds/ha). Ontwikkeltijd ${r.duur}.`)]}));
