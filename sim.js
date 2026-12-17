@@ -92,7 +92,7 @@ async function ligging(p){
   const VAST={flv:{akker:/zoekgebied_akkerland/i,grasland:/zoekgebied_grasland/i,dooradering:/zoekgebied_dooradering/i,ambitie:/^gn_imna_natuur_ambitie$/i},
     gro:{akker:/^Natuurbeheerplan2026ZoekgebiedAgrarisch-A12/,grasland:/^Natuurbeheerplan2026ZoekgebiedAgrarisch-A11/,dooradering:/^Natuurbeheerplan2026ZoekgebiedAgrarisch-A15/,ambitie:/^Natuurbeheerplan2026BeheergebiedAmbitie$/},
     fry:{ambitie:/BeheergebiedAmbitie/,agrarisch:/AgrarischZoekGebied/}};
-  const AGR=/zoek.?gebied.?agrar|agrarisch.?zoek|agrarisch natuurbeheer|(^|[_ ])agz|anlb.?(openstelling|zoek|leefgebied)|leefgebied/i;
+  const AGR=/zoek.?gebied.?agrar|agrarisch.?zoek|agrarisch natuurbeheer|(^|[_ ])agz|anlb.?(openstelling|zoek|leefgebied)|leefgebied|weidevogelgrasland|\bA1[125](\.\d+)?\b/i;
   const subVan=re=>{if(!pd?.subs?.length) return null;const i=KT.kiesSub?KT.kiesSub(pd.subs,re):pd.subs.findIndex(s=>re.test(s.name));return i>=0?{url:pd.url,naam:pd.subs[i].name}:null};
   const BRON=prov&&VAST[prov]?Object.fromEntries(Object.entries(VAST[prov]).map(([k,re])=>[k,laagVan(prov,re)])):prov?{
     ambitie:subVan(/ambitie/i),
@@ -200,7 +200,7 @@ async function teken(){
     <p style="margin:4px 0"><b>Eco-punten per ha bedrijf:</b> ${perHa.map((v,j)=>`${DOELEN[j]} ${fmt(v,2)}`).join(' · ')}</p>${jaar}
     <p style="margin:4px 0"><b>Subsidiegat:</b> ${tot.gatBekend?(tot.gat>0?eur(tot.gat)+' per jaar te dekken uit andere bronnen (provincie, terreinbeheerder, gebiedsfonds, ketenpremie)':'geen tekort op de ingevulde percelen'):'vul bij een perceel de saldi in'}.</p>
     <p style="margin:8px 0 2px"><b>Wat wint de terreinbeheerder?</b></p>${tot.winst.length?`<ul style="margin:0;padding-left:18px">${tot.winst.map(w=>`<li>${w}</li>`).join('')}</ul>`:'<p class="s" style="margin:0">Nog geen maatregelen die aansluiten op leefgebied, Natuurnetwerk of Natura 2000.</p>'}
-    <p class="s" style="margin:8px 0 0">Bronnen: natuurbeheerplannen 2026 van Flevoland, Groningen en Fryslân (doelsoorten: Flevoland), RVO eco-regeling (punten en waarde 2025), RVO eco-regeling 2027, PDOK (NNN, Natura 2000). ANLb-zoekgebied en ambitiekaart nu voor Flevoland, Groningen en Fryslân.</p></div>`;
+    <p class="s" style="margin:8px 0 0">Bronnen: natuurbeheerplannen 2026 en 2027 van Flevoland, Fryslân, Groningen, Overijssel, Gelderland, Utrecht, Noord-Holland, Zuid-Holland en Zeeland (doelsoorten: Flevoland), RVO eco-regeling (punten en waarde 2025), RVO eco-regeling 2027, PDOK (provinciegrenzen, NNN, Natura 2000). Drenthe, Noord-Brabant en Limburg hebben geen open kaart van het natuurbeheerplan.</p></div>`;
 }
 document.addEventListener('nnl-bedrijf',()=>{clearTimeout(teken.t);teken.t=setTimeout(teken,300)});
 // Wacht tot de kaartlagen hun sublagen kennen (nodig voor de ligging)
