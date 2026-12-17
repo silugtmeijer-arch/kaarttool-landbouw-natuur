@@ -1,10 +1,24 @@
-<!doctype html><meta charset="utf-8"><title>probe</title><pre id=o></pre><script>
+<!doctype html><meta charset="utf-8"><title>probe</title><pre id=o style="white-space:pre-wrap;font-size:11px"></pre><script>
 const o=document.getElementById('o');const log=s=>o.textContent+=s+'\n';
-const U=[
-"https://gegevensmagazijn.tweedekamer.nl/OData/v4/2.0/Zaak?$top=3&$orderby=GestartOp desc&$filter=contains(Onderwerp,'stikstof')&$select=Nummer,Onderwerp,Soort,GestartOp,Titel",
-"https://gegevensmagazijn.tweedekamer.nl/OData/v4/2.0/Activiteit?$top=3&$orderby=Datum desc&$filter=Voortouwnaam eq 'Landbouw, Visserij, Voedselzekerheid en Natuur'&$select=Onderwerp,Datum,Soort,Nummer",
-"https://repository.overheid.nl/sru?query=(c.product-area==officielepublicaties AND dt.type==Staatsblad AND cql.textAndIndexes=\"stikstof\")&maximumRecords=3&sortKeys=dt.modified,,0",
-"https://repository.overheid.nl/sru?query=c.product-area==officielepublicaties and cql.textAndIndexes=stikstof&maximumRecords=2"
-];
-(async()=>{for(const u of U){try{const r=await fetch(u);const t=await r.text();log('## OK '+r.status+' '+u+'\n'+t.slice(0,1500))}catch(e){log('## FOUT '+u+' -> '+e.message)}}log('KLAAR')})();
+const RE=/beheer|ambitie|leefgebied|zoekgebied|anlb|agrarisch|natuurnetwerk|nnn|weidevogel|imna|snl|natuur/i;
+async function j(u,opt){const r=await fetch(u,opt);if(!r.ok)throw new Error(r.status);return r.json()}
+async function caps(u){const r=await fetch(u+(u.includes('?')?'&':'?')+'service=WMS&request=GetCapabilities');if(!r.ok)throw new Error(r.status);
+ const x=new DOMParser().parseFromString(await r.text(),'text/xml');
+ return [...x.getElementsByTagName('Layer')].map(l=>{const n=[...l.children].find(c=>c.localName==='Name');return n?n.textContent:null}).filter(Boolean)}
+const ARC=['https://geoportaal.gelderland.nl/gisserver/rest/services','https://geoservices.noord-holland.nl/ags/rest/services','https://kaartportaal.drenthe.nl/server/rest/services','https://geoservices.provincie-utrecht.nl/arcgis/rest/services','https://geo.provincie-utrecht.nl/arcgis/rest/services','https://atlas.brabant.nl/arcgis/rest/services','https://geo.brabant.nl/arcgis/rest/services','https://portal.prvlimburg.nl/arcgis/rest/services','https://geoservices.prvlimburg.nl/arcgis/rest/services','https://kaarten.zeeland.nl/arcgis/rest/services','https://geo.zeeland.nl/arcgis/rest/services','https://services.arcgisonline.nl/arcgis/rest/services'];
+const GS=['https://services.geodataoverijssel.nl/geoserver/wms','https://geodata.zuid-holland.nl/geoserver/wms','https://geodata.zuid-holland.nl/geoserver/natuur/wms','https://kaartportaal.drenthe.nl/geoserver/wms','https://geo.zeeland.nl/geoserver/wms','https://geoservices.zeeland.nl/geoserver/wms','https://geoservices.brabant.nl/geoserver/wms','https://geo.brabant.nl/geoserver/wms','https://gisdata.prvlimburg.nl/geoserver/wms','https://geodata.prvlimburg.nl/geoserver/wms'];
+(async()=>{
+log('=== NGR');
+try{const r=await j('https://nationaalgeoregister.nl/geonetwork/srv/api/search/records/_search',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({size:300,query:{query_string:{query:'natuurbeheerplan'}},_source:['resourceTitleObject.default','link','OrgForResourceObject.default']})});
+ const seen=new Set();for(const h of r.hits.hits){const s=h._source;for(const l of (s.link||[])){const u=(l.urlObject&&l.urlObject.default)||l.url||'';if(/wms/i.test((l.protocol||'')+u)){const b=u.split('?')[0];const k=b+' '+(l.nameObject?.default||l.name||'');if(!seen.has(k)){seen.add(k);log((s.OrgForResourceObject?.default||'')+' | '+(s.resourceTitleObject?.default||'')+' | '+b+' | '+(l.nameObject?.default||l.name||''))}}}}
+}catch(e){log('NGR FOUT '+e.message)}
+log('=== ARCGIS REST');
+await Promise.all(ARC.map(async b=>{try{const c=await j(b+'?f=json');const out=[];
+ out.push('folders: '+(c.folders||[]).join(','));
+ for(const s of c.services||[]) if(RE.test(s.name)) out.push('svc '+s.name+' '+s.type);
+ for(const f of (c.folders||[]).filter(f=>RE.test(f)||/natuur|nbp|landelijk|groen|ecolog/i.test(f))){try{const c2=await j(b+'/'+f+'?f=json');for(const s of c2.services||[]) out.push('svc '+s.name+' '+s.type)}catch(e){out.push('folder '+f+' FOUT '+e.message)}}
+ log('OK '+b+'\n  '+out.join('\n  '))}catch(e){log('FOUT '+b+' '+e.message)}}));
+log('=== GEOSERVER');
+await Promise.all(GS.map(async b=>{try{const l=await caps(b);log('OK '+b+' ('+l.length+') '+l.filter(s=>RE.test(s)).slice(0,60).join(' ; '))}catch(e){log('FOUT '+b+' '+e.message)}}));
+log('KLAAR')})();
 </script>
