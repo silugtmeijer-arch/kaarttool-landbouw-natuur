@@ -1,37 +1,13 @@
-<!DOCTYPE html><html><head><meta charset="utf-8"><title>probe</title></head><body><pre id="o">running...</pre><script>
-const S={
-icgc_sols:'https://geoserveis.icgc.cat/servei/catalunya/edafologia/wms',
-icgc_capag:'https://geoserveis.icgc.cat/servei/catalunya/capacitat-agrologica/wms',
-icgc_cob:'https://geoserveis.icgc.cat/servei/catalunya/cobertes-sol/wms',
-icgc_orto:'https://geoserveis.icgc.cat/servei/catalunya/orto-territorial/wms',
-icgc_elev:'https://geoserveis.icgc.cat/servei/catalunya/elevacions-territorial/wms',
-icgc_bio:'https://geoserveis.icgc.cat/servei/catalunya/variables-biofisiques-arbrat/wms',
-ide_n2k:'https://geoserveis.ide.cat/servei/catalunya/inspire-natura-2000/wms',
-ide_pein:'https://geoserveis.ide.cat/servei/catalunya/inspire-pla-espais-interes-natural/wms',
-ide_sigpac:'https://geoserveis.ide.cat/servei/catalunya/inspire-coberta-terrestre-sigpac/wms',
-ide_ord:'https://geoserveis.ide.cat/servei/catalunya/inspire-zones-subjectes-ordenacio/wms',
-ide_hidro:'https://geoserveis.ide.cat/servei/catalunya/inspire-hidrografia/wms',
-ide_risc:'https://geoserveis.ide.cat/servei/catalunya/inspire-zones-riscos-naturals/wms',
-sigpac:'https://wms.mapa.gob.es/sigpac/wms',
-catastro:'https://ovc.catastro.meh.es/Cartografia/WMS/ServidorWMS.aspx',
-mfe:'https://wms.mapama.gob.es/sig/Biodiversidad/MFE/wms.aspx',
-hic:'https://wms.mapama.gob.es/sig/Biodiversidad/HabitatArt17/wms.aspx',
-};
-const o=document.getElementById('o');let out=[];
-async function t(k,u){
-  try{const r=await fetch(u+'?service=WMS&request=GetCapabilities');const x=new DOMParser().parseFromString(await r.text(),'text/xml');
-   const L=[...x.getElementsByTagName('Layer')].map(l=>{const n=[...l.children].find(c=>c.localName==='Name');const tt=[...l.children].find(c=>c.localName==='Title');return n?n.textContent+' | '+(tt?tt.textContent:''):null}).filter(Boolean);
-   const fi=[...x.getElementsByTagName('GetFeatureInfo')].map(g=>[...g.getElementsByTagName('Format')].map(f=>f.textContent).join(',')).join(';');
-   out.push('## '+k+' CORS OK http '+r.status+' layers='+L.length+'\nGFI: '+fi+'\n'+L.slice(0,60).join('\n'));
-  }catch(e){out.push('## '+k+' FAIL '+e.message)}
-  o.textContent=out.join('\n\n');
-}
-(async()=>{for(const [k,u] of Object.entries(S)) await t(k,u);
- for(const u of ['https://eines.icgc.cat/geocodificador/cerca?text=Albanya&size=2']){try{const j=await (await fetch(u)).json();out.push('## geocoder OK '+JSON.stringify(j.features?.[0]).slice(0,400))}catch(e){out.push('## geocoder FAIL '+e.message)}}
- // GFI test n2k + sols at Albanya
- const b='280000,5190000,310000,5220000';
- for(const [k,u,l] of [['n2k',S.ide_n2k,'PS.ProtectedSite'],['sols',S.icgc_sols,'sols-25000'],['cob',S.icgc_cob,'cobertes_2023']]){
-  for(const f of ['application/json','text/plain','text/html']){try{const r=await fetch(u+'?service=WMS&version=1.3.0&request=GetFeatureInfo&layers='+l+'&query_layers='+l+'&styles=&crs=EPSG:3857&bbox='+b+'&width=256&height=256&i=128&j=128&info_format='+encodeURIComponent(f));out.push('## GFI '+k+' '+f+' '+r.status+' '+(await r.text()).slice(0,300))}catch(e){out.push('## GFI '+k+' '+f+' FAIL '+e.message)}}}
- out.push('DONE');o.textContent=out.join('\n\n');
-})();
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>probe2</title></head><body><pre id="o">running...</pre><script>
+const o=document.getElementById('o');const out=[];
+const U='https://wms.mapa.gob.es/sigpac/wms';
+// point 42.3045,2.7345 approx in parcels south of river
+const x=2.7345*20037508.34/180, y=Math.log(Math.tan((90+42.3045)*Math.PI/360))/(Math.PI/180)*20037508.34/180;
+const b=[x-100,y-100,x+100,y+100].join(',');
+const tests=[['1.3.0','crs','EPSG:3857','application/json'],['1.3.0','crs','EPSG:3857','text/html'],['1.1.1','srs','EPSG:3857','text/html'],['1.1.1','srs','EPSG:3857','application/json']];
+(async()=>{
+ for(const [v,k,c,f] of tests){const p={service:'WMS',version:v,request:'GetFeatureInfo',layers:'AU.Sigpac:recinto',query_layers:'AU.Sigpac:recinto',styles:'',[k]:c,bbox:b,width:101,height:101,info_format:f,feature_count:1};p[v==='1.3.0'?'i':'x']=50;p[v==='1.3.0'?'j':'y']=50;
+  try{const r=await fetch(U+'?'+new URLSearchParams(p));out.push(v+' '+f+' '+r.status+' '+(await r.text()).slice(0,700))}catch(e){out.push(v+' '+f+' FAIL '+e.message)}}
+ try{const r=await fetch('https://sigpac-hubcloud.es/servicioconsultassigpac/query/recinfobypoint/4258/2.7345/42.3045.json');out.push('hub '+r.status+' '+(await r.text()).slice(0,500))}catch(e){out.push('hub FAIL '+e.message)}
+ out.push('DONE');o.textContent=out.join('\n\n');})();
 </script></body></html>
