@@ -9,7 +9,7 @@ async function meet(id,laag,p){
   const d=L_(id);if(!d) return null;const [lon,lat]=merc2ll(p[0],p[1]),m=20;
   try{return (await KT.gfi(d,laag,{bbox:[p[0]-m,p[1]-m,p[0]+m,p[1]+m].join(','),w:41,h:41,i:20,j:20,ll:L.latLng(lat,lon)}))[0]||null}catch(e){return null}
 }
-const getal=o=>{if(!o) return null;const e=Object.entries(o).find(([k,v])=>/value|gray|band|pixel|valor/i.test(k)&&!isNaN(parseFloat(v)));const v=e?parseFloat(e[1]):null;return v!=null&&isFinite(v)&&v>-999&&v<1e30?v:null};
+const getal=o=>{if(!o) return null;const es=Object.entries(o).filter(([k,v])=>!/^(x|y|objectid|fid|id)$/i.test(k)&&v!==''&&!isNaN(parseFloat(v))),e=es.find(([k])=>/value|gray|band|pixel|valor|al[cç][aà]ria|height/i.test(k))||es[0];const v=e?parseFloat(e[1]):null;return v!=null&&isFinite(v)&&v>-999&&v<1e30?v:null};
 const txt=o=>o?Object.values(o).map(String).join(' '):'';
 const modus=a=>{const c={};a.filter(x=>x!=null&&x!=='').forEach(x=>c[x]=(c[x]||0)+1);return Object.entries(c).sort((x,y)=>y[1]-x[1])};
 const gem=a=>{const v=a.filter(x=>x!=null);return v.length?v.reduce((s,x)=>s+x,0)/v.length:null};

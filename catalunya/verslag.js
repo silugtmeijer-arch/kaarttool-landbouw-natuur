@@ -53,7 +53,7 @@ function meetpunten(rings,n=16){const R2=rings.map(ll=>ll.map(q=>ll2merc(q.lng,q
     if(out.length>=Math.min(n,12)){const st=Math.max(1,out.length/n);return Array.from({length:Math.min(n,out.length)},(_,i)=>out[Math.floor(i*st)])}}
   return [[(x0+x1)/2,(y0+y1)/2]]}
 KT.meetpunten=meetpunten;
-const SKIP=/^(_uso|gml_id|fid|id|objectid|uuid|identifier|localid|namespace|versionid|bbox|shape|geom|geometry|the_geom|value_0|red|green|blue|inspireid.*|beginlifespanversion|endlifespanversion|legalfoundation.*|.*namespace)$/i;
+const SKIP=/^(x|y|_uso|gml_id|fid|id|objectid|uuid|identifier|localid|namespace|versionid|bbox|shape|geom|geometry|the_geom|value_0|red|green|blue|inspireid.*|beginlifespanversion|endlifespanversion|legalfoundation.*|.*namespace)$/i;
 const VAL=/^(GRAY_INDEX|value|value_list|waarde|Band1|pixel|PALETTE_INDEX)$/i;
 const leeg=v=>v===null||v===''||v===undefined||(typeof v==='number'&&(v<=-9999||Math.abs(v)>1e20));
 // p = [x,y] in EPSG:3857
