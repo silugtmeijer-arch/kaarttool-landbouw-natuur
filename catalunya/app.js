@@ -1,4 +1,4 @@
-// Kaarttool Catalonië. Lagen staan hier vast (geen GetCapabilities nodig).
+// Gebiedsanalyse Catalonië (GAC). Lagen staan hier vast (geen GetCapabilities nodig).
 // fi = formaat voor GetFeatureInfo: 'json', 'plain' of null (niet opvraagbaar).
 {
 const ICGC='https://geoserveis.icgc.cat/servei/catalunya/',IDE='https://geoserveis.ide.cat/servei/catalunya/';

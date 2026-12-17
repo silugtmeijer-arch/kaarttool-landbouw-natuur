@@ -138,7 +138,7 @@ async function maakVerslag(ll){
   // Titel en samenvatting
   B.push(new Paragraph({text:'Gebiedsanalyse '+naam,heading:HeadingLevel.TITLE}),
     P(`Kaartlagen en luchtfoto's door de tijd · ${plaats?plaats+' · ':''}ca. ${nl(m.ha,1)} ha · ${datum}`,{color:'555555'}),
-    P('Automatisch gemaakt met de kaarttool Catalonië (prototype). Controleer de conclusies en vul de duiding aan.',{italics:true,color:'555555'}));
+    P('Automatisch gemaakt met Gebiedsanalyse Catalonië (GAC, prototype). Controleer de conclusies en vul de duiding aan.',{italics:true,color:'555555'}));
   B.push(Hd('1. Samenvatting'));
   const sam=[`Het gebied is ongeveer ${nl(m.ha,1)} ha groot (omtrek ${nl(m.km,2)} km)${plaats?` en ligt in ${plaats}`:''}.`];
   if(usos.length)sam.push(`SIGPAC-gebruik op de meetpunten: ${fr(nAgr)}% landbouw, ${fr(nWei)}% weide of struweelweide, ${fr(nBos)}% bos of struweel (${top(sp,'Gebruik')}).`);
@@ -212,7 +212,7 @@ async function maakVerslag(ll){
    `Beperkingen: de analyse gebruikt ${mp.length} meetpunten; de bosvoorraad is van 2016-2017; de bodemkaart 1:25.000 dekt niet heel Catalonië. Gewasaangifte (DUN), brandhistorie, habitats en begrazing zitten nog niet in deze lagen. De tekst is automatisch samengesteld en vraagt om eigen duiding.`].forEach(t=>B.push(bullet(t)));
 
   setSt('Word-bestand maken...');
-  const doc=new Document({creator:'Kaarttool Catalonië',title:'Gebiedsanalyse '+naam,styles:{default:{document:{run:{font:'Calibri',size:22}}}},sections:[{children:B}]});
+  const doc=new Document({creator:'Gebiedsanalyse Catalonië (GAC)',title:'Gebiedsanalyse '+naam,styles:{default:{document:{run:{font:'Calibri',size:22}}}},sections:[{children:B}]});
   const blob=await Packer.toBlob(doc);
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`Gebiedsanalyse_${naam.replace(/[^\w-]+/g,'_')}.docx`;document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),60000);
