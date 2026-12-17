@@ -216,7 +216,8 @@ async function kansen(ll,sz,sw,ne,pt){
     const duid=num&&DUID[sub.name]?' · '+DUID[sub.name](v):'';
     return `<details class="kd"><summary><b>${esc(naam)}</b><span>${esc(val+duid)}</span></summary>
       <p>${esc(INFO[sub.name]?.[1]||'')}</p>${KANS[sub.name]?`<p><b>Wat kun je doen?</b> ${esc(KANS[sub.name])}</p>`:''}
-      <button type="button" data-i="${i}" class="toon">Toon op kaart</button></details>`}).join('')+
+      <p class="s">Lees de waarde af in de legenda:</p><img alt="" loading="lazy" style="max-width:100%" src="${esc(d.url+'?service=WMS&version=1.3.0&request=GetLegendGraphic&format=image/png&layer='+encodeURIComponent(sub.name))}" onerror="this.previousElementSibling.remove();this.remove()">
+      <p><button type="button" data-i="${i}" class="toon">Toon op kaart</button></p></details>`}).join('')+
     '<p class="s">Bron: <a href="https://www.atlasnatuurlijkkapitaal.nl" target="_blank" rel="noopener">Atlas Natuurlijk Kapitaal</a> (RIVM). Modelkaarten op landelijke schaal: gebruik ze als startpunt voor het gesprek, niet als perceelmeting.</p>';
   box.querySelectorAll('.toon').forEach(b=>b.onclick=()=>{const sel=document.getElementById('s-ank'),cb=document.getElementById('c-ank');sel.value=b.dataset.i;sel.dispatchEvent(new Event('change'));if(!cb.checked){cb.checked=true;cb.dispatchEvent(new Event('change'))}});
 }
