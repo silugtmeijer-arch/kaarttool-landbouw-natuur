@@ -1,24 +1,25 @@
-<!doctype html><meta charset="utf-8"><title>probe</title><pre id=o style="white-space:pre-wrap;font-size:11px"></pre><script>
-const o=document.getElementById('o');const log=s=>o.textContent+=s+'\n';
-const RE=/beheer|ambitie|leefgebied|zoekgebied|anlb|agrarisch|natuurnetwerk|nnn|weidevogel|imna|snl|natuur/i;
-async function j(u,opt){const r=await fetch(u,opt);if(!r.ok)throw new Error(r.status);return r.json()}
-async function caps(u){const r=await fetch(u+(u.includes('?')?'&':'?')+'service=WMS&request=GetCapabilities');if(!r.ok)throw new Error(r.status);
- const x=new DOMParser().parseFromString(await r.text(),'text/xml');
- return [...x.getElementsByTagName('Layer')].map(l=>{const n=[...l.children].find(c=>c.localName==='Name');return n?n.textContent:null}).filter(Boolean)}
-const ARC=['https://geoportaal.gelderland.nl/gisserver/rest/services','https://geoservices.noord-holland.nl/ags/rest/services','https://kaartportaal.drenthe.nl/server/rest/services','https://geoservices.provincie-utrecht.nl/arcgis/rest/services','https://geo.provincie-utrecht.nl/arcgis/rest/services','https://atlas.brabant.nl/arcgis/rest/services','https://geo.brabant.nl/arcgis/rest/services','https://portal.prvlimburg.nl/arcgis/rest/services','https://geoservices.prvlimburg.nl/arcgis/rest/services','https://kaarten.zeeland.nl/arcgis/rest/services','https://geo.zeeland.nl/arcgis/rest/services','https://services.arcgisonline.nl/arcgis/rest/services'];
-const GS=['https://services.geodataoverijssel.nl/geoserver/wms','https://geodata.zuid-holland.nl/geoserver/wms','https://geodata.zuid-holland.nl/geoserver/natuur/wms','https://kaartportaal.drenthe.nl/geoserver/wms','https://geo.zeeland.nl/geoserver/wms','https://geoservices.zeeland.nl/geoserver/wms','https://geoservices.brabant.nl/geoserver/wms','https://geo.brabant.nl/geoserver/wms','https://gisdata.prvlimburg.nl/geoserver/wms','https://geodata.prvlimburg.nl/geoserver/wms'];
-(async()=>{
-log('=== NGR');
-try{const r=await j('https://nationaalgeoregister.nl/geonetwork/srv/api/search/records/_search',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({size:300,query:{query_string:{query:'natuurbeheerplan'}},_source:['resourceTitleObject.default','link','OrgForResourceObject.default']})});
- const seen=new Set();for(const h of r.hits.hits){const s=h._source;for(const l of (s.link||[])){const u=(l.urlObject&&l.urlObject.default)||l.url||'';if(/wms/i.test((l.protocol||'')+u)){const b=u.split('?')[0];const k=b+' '+(l.nameObject?.default||l.name||'');if(!seen.has(k)){seen.add(k);log((s.OrgForResourceObject?.default||'')+' | '+(s.resourceTitleObject?.default||'')+' | '+b+' | '+(l.nameObject?.default||l.name||''))}}}}
-}catch(e){log('NGR FOUT '+e.message)}
-log('=== ARCGIS REST');
-await Promise.all(ARC.map(async b=>{try{const c=await j(b+'?f=json');const out=[];
- out.push('folders: '+(c.folders||[]).join(','));
- for(const s of c.services||[]) if(RE.test(s.name)) out.push('svc '+s.name+' '+s.type);
- for(const f of (c.folders||[]).filter(f=>RE.test(f)||/natuur|nbp|landelijk|groen|ecolog/i.test(f))){try{const c2=await j(b+'/'+f+'?f=json');for(const s of c2.services||[]) out.push('svc '+s.name+' '+s.type)}catch(e){out.push('folder '+f+' FOUT '+e.message)}}
- log('OK '+b+'\n  '+out.join('\n  '))}catch(e){log('FOUT '+b+' '+e.message)}}));
-log('=== GEOSERVER');
-await Promise.all(GS.map(async b=>{try{const l=await caps(b);log('OK '+b+' ('+l.length+') '+l.filter(s=>RE.test(s)).slice(0,60).join(' ; '))}catch(e){log('FOUT '+b+' '+e.message)}}));
-log('KLAAR')})();
+<!doctype html><meta charset=utf-8><title>probe</title><pre id=o>bezig...</pre><script>
+const o=document.getElementById('o');const log=s=>o.textContent+=s+'\n';o.textContent='';
+const RE=/natuurbeheer|ambitie|beheertype|beheergebied|zoekgebied|agrar|anlb|leefgebied|nbp|openstelling|\bl-type|\bn-type|a1[125]/i;
+const E={
+gld:'https://geoportaal.gelderland.nl/gisserver/services/Natuurbeheerplan/Natuurbeheerplan_2026/MapServer/WMSServer',
+gld27:'https://geoportaal.gelderland.nl/gisserver/services/Natuurbeheerplan/Natuurbeheerplan_2027/MapServer/WMSServer',
+gldngr:'https://geoserver.gelderland.nl/geoserver/ngr_d/wms',
+ov:'https://services.geodataoverijssel.nl/geoserver/B46_natuur_en_landschap/wms',
+drA:'https://kaartportaal.drenthe.nl/server/services/GDB_actueel/GBI_NAT_NBP_AMBITIE_2027_V/MapServer/WMSServer',
+drB:'https://kaartportaal.drenthe.nl/server/services/GDB_actueel/GBI_NAT_NBP_BEHEER_2027_V/MapServer/WMSServer',
+drG:'https://kaartportaal.drenthe.nl/server/services/GDB_actueel/GBI_NAT_NBP_AGRARISCH_2027_V/MapServer/WMSServer',
+ut:'https://services.geodata-utrecht.nl/geoserver/n01_2_2_natuur_natuurbeheerplan/wms',
+zl:'https://opengeodata.zeeland.nl/geoserver/natuur/wms',
+zh:'https://geodata.zuid-holland.nl/geoserver/landelijk_gebied/wms',
+nh:'https://geoservices.noord-holland.nl/ags/services/oi_op/oi_natuurbeheerplan/MapServer/WMSServer',
+li:'https://portal.prvlimburg.nl/geodata/NATUUR/wms',
+};
+async function caps(k,u){try{const r=await fetch(u+(u.includes('?')?'&':'?')+'service=WMS&request=GetCapabilities&version=1.3.0');const t=await r.text();
+const x=new DOMParser().parseFromString(t,'text/xml');const L=[...x.getElementsByTagName('Layer')].map(l=>{const n=[...l.children].find(c=>c.tagName=='Name'),ti=[...l.children].find(c=>c.tagName=='Title');return [n?.textContent||'',ti?.textContent||'']}).filter(a=>a[0]);
+const m=L.filter(a=>RE.test(a.join(' ')));log(`## ${k} OK http ${r.status}, ${L.length} lagen, ${m.length} match`);m.slice(0,60).forEach(a=>log('  '+a[0]+' | '+a[1]));}catch(e){log(`## ${k} FOUT ${e}`)}}
+async function tk(){const B='https://gegevensmagazijn.tweedekamer.nl/OData/v4/2.0/';const Z=['stikstof','mest','Natura 2000','natuur','landbouw','landelijk gebied','GLB','gewasbescherming','agrari','veehouderij','boeren','waterkwaliteit'];
+const orf=f=>'('+Z.map(z=>`contains(${f},'${z}')`).join(' or ')+')';const d=new Date().toISOString().slice(0,10);
+for(const [n,u] of [['agenda',`${B}Activiteit?$filter=Datum ge ${d} and ${orf('Onderwerp')}&$top=5&$select=Datum,Onderwerp,Soort,Nummer`],['stukken',`${B}Zaak?$filter=GestartOp ge ${new Date(Date.now()-90*864e5).toISOString().slice(0,10)} and ${orf('Onderwerp')}&$top=5&$select=GestartOp,Onderwerp,Nummer`]]){try{const r=await fetch(encodeURI(u));const j=await r.json();log(`## TK ${n} http ${r.status} n=${j.value?.length}`);(j.value||[]).forEach(v=>log('  '+JSON.stringify(v).slice(0,160)))}catch(e){log('## TK '+n+' FOUT '+e)}}}
+(async()=>{await tk();await Promise.all(Object.entries(E).map(([k,u])=>caps(k,u)));log('KLAAR')})();
 </script>
