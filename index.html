@@ -79,6 +79,7 @@ const LAYERS=[
  {id:'n2k',uitleg:'Europees beschermde natuurgebieden. Rond deze gebieden spelen stikstof, waterpeil en vergunningen een grote rol.',name:'Natura 2000',grp:'Natuur',url:P+'rvo/natura2000/wms/v1_0',op:.5,on:true},
  {id:'ndep',name:'Stikstofdepositie (RIVM, grootschalig)',grp:'Natuur',url:'https://data.rivm.nl/geo/ank/wms',op:.6,only:['rivm_r19_gm_n-depositie']},
  {id:'ank',name:'Ecosysteemdiensten (Atlas Natuurlijk Kapitaal)',grp:'Kansen',url:'https://data.rivm.nl/geo/ank/wms',op:.6,only:['altr_a06_ri_bodemcbalans','altr_a14_ri_bodemctotaal','rivm_r60_gm_geschiktehabitatbestuivers','rivm_r4_gm_waterreg','altr_a19_gv_vochtlverm','rivm_r201a_20170608_gm_fysische_geschiktheid_akker_10m','rivm_r201c_20170608_gm_fysische_geschiktheid_gras_10m','rivm_r15_20120601_pc_no3_5m','vw_ank_sovon_20200605_iba','altr_a21_gv_landbeleving','rivm_r6_gm_habitatbiod']},
+ {id:'bodem2',name:'Bodemkwaliteit en koolstof (afgeleid)',grp:'Abiotiek',url:'https://data.rivm.nl/geo/ank/wms',op:.6,only:['altr_a04_gi_bodemC','rivm_r1_gm_soilstr','rivm_r2_gm_nutrcycl','rivm_r3_gm_diseasesupp','rivm_r8_gm_climatereg','rivm_r5_gm_naturalatt']},
  {id:'dw',name:'Drinkwaterbescherming (RIVM)',grp:'Water',url:'https://data.rivm.nl/geo/ank/wms',op:.5,only:['rivm_r79_rg_grondwaterbeschermingsgebiedendrinkwater','rivm_r82_rg_waterwingebiedendrinkwater','rivm_r78_rg_boringsvrijezonesdrinkwater']}
 ];
 const map=L.map('map',{zoomControl:true}).setView([52.53,5.62],14); // Flevopolder (BRP zichtbaar vanaf ca. 1:50.000)
@@ -90,6 +91,13 @@ L.control.scale({imperial:false}).addTo(map);
 
 // Uitleg per sublaag: korte titel + hoe te lezen voor boer en beheerder
 const INFO={
+ 'altr_a04_gi_bodemC':['Organische koolstof in de bodem','Hoeveel organische koolstof (een maat voor organische stof) in de bovengrond zit. Veen- en moerige gronden scoren hoog, schrale zandgronden laag. Hoge voorraden zijn kwetsbaar voor verlies bij ontwatering of intensieve grondbewerking. Lage voorraden bieden ruimte om organische stof op te bouwen.'],
+ 'rivm_r1_gm_soilstr':['Bodemstructuur','Hoe goed de structuur van de bovengrond is voor gewasgroei: kruimelig, goed doorwortelbaar en niet verdicht. Laag = kans op verdichting en slechte doorworteling; minder zware machines en meer organische stof helpen.'],
+ 'rivm_r2_gm_nutrcycl':['Nutriëntenkringloop','Hoe goed de bodem van nature voedingsstoffen vasthoudt en levert via bodemleven. Hoog = minder kunstmest nodig en minder uitspoeling.'],
+ 'rivm_r3_gm_diseasesupp':['Ziektewering bodem','Hoe goed de bodem zelf bodemziekten en plagen onderdrukt. Hoog = minder risico op bijvoorbeeld aaltjes of schimmels; een ruime vruchtwisseling en organische stof versterken dit.'],
+ 'rivm_r8_gm_climatereg':['Klimaatregulatie bodem','Bijdrage van de bovengrond aan het vastleggen van broeikasgassen. Hoog = de bodem helpt het klimaat; behoud vraagt om voorzichtig omgaan met ontwatering en grondbewerking.'],
+ 'rivm_r5_gm_naturalatt':['Zelfreinigend vermogen','Hoe goed de bovengrond stoffen (zoals restanten van mest of bestrijdingsmiddelen) afbreekt of bindt. Laag = groter risico op uitspoeling naar grond- en oppervlaktewater.'],
+
  'rivm_r19_gm_n-depositie':['Stikstofdepositie','Hoeveel stikstof (uit landbouw, verkeer, industrie, buitenland) jaarlijks neerslaat, in mol N per hectare per jaar. Grootschalig beeld op 1 km, geen perceelwaarde. Hoe hoger, hoe groter de druk op stikstofgevoelige natuur in de buurt. Leg hem naast Natura 2000 om te zien waar het gesprek over uitstoot speelt.'],
  'altr_a06_ri_bodemcbalans':['Koolstofbalans landbouwgrond','Of landbouwgrond nu koolstof vastlegt of verliest, in ton koolstof (C) per hectare per jaar. Tussen -0,2 en 0,2 is ongeveer in balans. Negatief (verlies) zie je vooral op veen en intensief beheerde akkers. Verlies betekent kans op winst met maatregelen zoals blijvend grasland, groenbemesters of vernatting, en mogelijk koolstofcredits.'],
  'altr_a14_ri_bodemctotaal':['Extra koolstofvastlegging mogelijk','Hoeveel extra koolstof de bodem kan vastleggen als je realistische maatregelen neemt (zoals vanggewassen, compost, niet-kerende grondbewerking); eenheid: zie legenda. Hoog = perceel waar een koolstofaanpak het meeste oplevert.'],
