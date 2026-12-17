@@ -273,6 +273,7 @@ async function word(res){
         sim.rows.forEach(r=>{B.push(PB(r.naam+':',r.beheer));r.toets.forEach(t=>B.push(bullet(t)));r.eco.forEach(t=>B.push(P(t,{italics:true})))});
         if(sim.tot.length){B.push(P('Totaal bedrijf',{bold:true}));sim.tot.forEach(t=>B.push(bullet(t)))}
       } else B.push(P('Nog geen maatregelen gekozen. Kies onder "Simulatie beheer" per perceel een maatregel en maak het verslag opnieuw.',{italics:true}));
+      if(KT.gebiedsprocessenWord) try{B.push(...await KT.gebiedsprocessenWord({Hd,P,PB,bullet},rings))}catch(e){}
       if(KT.renderend) try{B.push(...await KT.renderend.word({Hd,P,PB,bullet,tabel,img,cap}))}catch(e){}
       return B;
     }});

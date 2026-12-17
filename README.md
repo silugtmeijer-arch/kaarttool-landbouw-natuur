@@ -13,3 +13,8 @@ Prototype webkaart die open PDOK-kaartlagen (BRP, bodem, grondwater, geomorfolog
 `cursus/` is een bevroren kopie van NNL van 17 december 2026 voor de cursus en de thuisopdracht M2 en M3 (2026-2027). Live op `/cursus/`. Doorontwikkeling gebeurt in de hoofdmap; de cursusmap alleen bewust bijwerken.
 
 Extra in de cursusversie (`cursus/cursus.js`): reliëf uit AHN (DTM of DSM 0,5 m via de PDOK WCS) met dynamische kleuren, schaduw en hoogtelijnen; dwarsdoorsnede tekenen met hoogteprofiel, statistieken, CSV en een afbeelding voor het verslag; een paneel Thuisopdracht M2 en M3 dat per opdracht de juiste kaarten aanzet, met de bronnen uit bijlage 1 en de boorstaat (bijlage 2) als Word-bestand.
+
+## Gebiedsprocessen (laag "Gebiedsprocessen: wat loopt waar")
+- Bron: `data/gebiedsprocessen-bron.json`, met per gebied programma, trekker, stand, doelen, geld en bronnen (pdf's en websites van rijk en provincies).
+- Kaart: `data/gebiedsprocessen.geojson`, gemaakt met `python3 tools/bouw_gebiedsprocessen.py <map>` uit PDOK-gemeentegrenzen, provinciegrenzen en Natura 2000 (EPSG:28992, zie het script).
+- Veel provincies hebben alleen een pdf-kaart; de begrenzing is dan benaderd en staat gestippeld op de kaart.
