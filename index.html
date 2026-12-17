@@ -26,6 +26,7 @@ button{font:inherit;padding:8px 12px;border:0;border-radius:6px;background:var(-
 .lay .grp{font-size:11px;color:var(--muted);font-weight:400;margin-left:auto}
 .lay select,.lay input[type=range]{width:100%;margin-top:6px}
 .lay select{font-size:13px;padding:4px}
+.lay .uitleg{font-size:12.5px;color:var(--muted);margin:6px 0 0;line-height:1.4}.lay .uitleg:empty{display:none}
 .lay .st{font-size:12px;color:#a33}
 .lay img{max-width:100%;margin-top:6px;display:none}.lay img:not([src]){display:none!important}
 .lay.on img{display:block}
@@ -78,6 +79,24 @@ brt.addTo(map);
 L.control.layers({'Topografie (grijs)':brt,'Luchtfoto actueel':lucht},null,{position:'topright'}).addTo(map);
 L.control.scale({imperial:false}).addTo(map);
 
+// Uitleg per sublaag: korte titel + hoe te lezen voor boer en beheerder
+const INFO={
+ 'rivm_r19_gm_n-depositie':['Stikstofdepositie','Hoeveel stikstof (uit landbouw, verkeer, industrie, buitenland) jaarlijks neerslaat, in mol N per hectare per jaar. Grootschalig beeld op 1 km, geen perceelwaarde. Hoe hoger, hoe groter de druk op stikstofgevoelige natuur in de buurt. Leg hem naast Natura 2000 om te zien waar het gesprek over uitstoot speelt.'],
+ 'altr_a06_ri_bodemcbalans':['Koolstofbalans landbouwgrond','Of landbouwgrond nu koolstof vastlegt of verliest (eenheid: zie legenda). Negatief (verlies) zie je vooral op veen en intensief beheerde akkers. Verlies betekent kans op winst met maatregelen zoals blijvend grasland, groenbemesters of vernatting, en mogelijk koolstofcredits.'],
+ 'altr_a14_ri_bodemctotaal':['Extra koolstofvastlegging mogelijk','Hoeveel extra koolstof de bodem kan vastleggen als je realistische maatregelen neemt (zoals vanggewassen, compost, niet-kerende grondbewerking); eenheid: zie legenda. Hoog = perceel waar een koolstofaanpak het meeste oplevert.'],
+ 'rivm_r60_gm_geschiktehabitatbestuivers':['Leefgebied voor bestuivers','Hoe geschikt het landschap is voor wilde bijen en andere bestuivers (bloemrijke randen, houtwallen, ruigte). Laag in een gebied met bestuivingsafhankelijke teelten (fruit, koolzaad, zaadteelt) = kans voor bloemstroken of ANLb-pakketten die direct de opbrengst helpen.'],
+ 'rivm_r4_gm_waterreg':['Waterregulatie bodem','Hoe goed de bovengrond regenwater opneemt, vasthoudt en doorlaat. Hoog = bodem buffert piekbuien en droogte. Laag = gevoelig voor plassen en uitspoeling; organische stof verhogen en verdichting voorkomen helpt.'],
+ 'altr_a19_gv_vochtlverm':['Vochtleverend vermogen','Hoeveel water de bodem in het groeiseizoen aan het gewas kan leveren. Laag = droogtegevoelig, hogere kans op beregening of opbrengstverlies. Handig bij keuze van gewas of extensiever gebruik.'],
+ 'rivm_r201a_20170608_gm_fysische_geschiktheid_akker_10m':['Geschiktheid voor akkerbouw','Hoe geschikt de grond fysiek is voor akkerbouw (bodem, water, hoogte), van ongeschikt tot zeer geschikt. Matig geschikte grond naast natuur is een logische kandidaat voor extensiever of natuurinclusief gebruik.'],
+ 'rivm_r201c_20170608_gm_fysische_geschiktheid_gras_10m':['Geschiktheid voor grasland','Hoe geschikt de grond fysiek is voor grasland. Te natte of slecht draagkrachtige grond is vaak minder rendabel en kansrijker voor kruidenrijk grasland of agrarisch natuurbeheer.'],
+ 'rivm_r15_20120601_pc_no3_5m':['Nitraat in grondwater','Nitraatgehalte in het ondiepe grondwater (5 tot 15 m), in mg per liter. De norm is 50 mg/l. Hoge waarden wijzen op uitspoeling van mest; extra relevant bij drinkwaterwinning in de buurt.'],
+ 'vw_ank_sovon_20200605_iba':['Belangrijke vogelgebieden','Gebieden die internationaal belangrijk zijn voor vogels (Important Bird Areas, Sovon). Ligt je perceel erin of ernaast, dan zijn weide- of akkervogelmaatregelen extra waardevol en vaak subsidiabel.'],
+ 'altr_a21_gv_landbeleving':['Belevingswaarde landschap','Hoe aantrekkelijk mensen het landschap vinden. Hoog = kansen voor recreatie, verkoop aan huis of zorg- en educatiefuncties op het bedrijf.'],
+ 'rivm_r6_gm_habitatbiod':['Bodembiodiversiteit','Hoe goed de bodem leefruimte biedt aan bodemleven (wormen, schimmels, bacteriën). Hoog = gezonde, veerkrachtige bodem. Laag = kans om met minder grondbewerking en meer organische stof de bodem te verbeteren.'],
+ 'rivm_r79_rg_grondwaterbeschermingsgebiedendrinkwater':['Grondwaterbeschermingsgebied','Zone rond een drinkwaterwinning met extra regels voor mest en gewasbescherming (provinciale omgevingsverordening). Wat je hier doet raakt direct het drinkwater.'],
+ 'rivm_r82_rg_waterwingebiedendrinkwater':['Waterwingebied','Het gebied direct rond de putten van een drinkwaterwinning. Hier gelden de strengste regels.'],
+ 'rivm_r78_rg_boringsvrijezonesdrinkwater':['Boringsvrije zone','Hier mag je niet dieper boren dan een vastgestelde diepte, om de beschermende kleilaag boven het drinkwater heel te houden. Relevant bij bodemwarmte, putten en drainage.']
+};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const box=document.getElementById('layers');
 
@@ -99,7 +118,7 @@ function addLayer(d){
   <input type="search" class="flt" placeholder="Filter sublagen" aria-label="Filter sublagen" style="display:none;width:100%;margin-top:6px;font-size:13px;padding:4px">
   <select id="s-${d.id}" aria-label="Sublaag"><option>laden...</option></select>
   <input type="range" id="o-${d.id}" min="0" max="1" step="0.05" value="${d.op}" aria-label="Transparantie">
-  <div class="st" id="e-${d.id}"></div><img id="l-${d.id}" alt="Legenda">`;
+  <p class="uitleg" id="u-${d.id}"></p><div class="st" id="e-${d.id}"></div><img id="l-${d.id}" alt="Legenda">`;
   box.appendChild(el);
   const cb=el.querySelector('input[type=checkbox]'),sel=el.querySelector('select'),rng=el.querySelector('input[type=range]'),leg=el.querySelector('img'),flt=el.querySelector('.flt');
   d.wms=null;d.subs=[];leg.onerror=()=>leg.removeAttribute('src');leg.onload=()=>leg.style.visibility='visible';
@@ -107,6 +126,7 @@ function addLayer(d){
     const s=d.subs[+sel.value]; if(!s) return;
     if(d.wms) map.removeLayer(d.wms);
     d.cur=s;
+    const ux=el.querySelector('.uitleg');ux.textContent=INFO[s.name]?.[1]||'';
     d.wms=L.tileLayer.wms(d.url,{layers:s.name,format:'image/png',transparent:true,version:'1.3.0',opacity:+rng.value,attribution:'PDOK'});
     leg.src=s.legend||(d.url+'?service=WMS&version=1.3.0&request=GetLegendGraphic&format=image/png&layer='+encodeURIComponent(s.name));
     if(cb.checked) d.wms.addTo(map);
@@ -118,7 +138,7 @@ function addLayer(d){
     if(d.only) list=d.only.map(n=>list.find(s=>s.name===n)).filter(Boolean);
     if(!list.length) throw new Error('laag niet gevonden');
     d.subs=list;
-    const fill=q=>{q=(q||'').toLowerCase();sel.innerHTML=list.map((s,i)=>(!q||(s.title+' '+s.name).toLowerCase().includes(q))?`<option value="${i}">${esc(s.title)} (${esc(s.name)})</option>`:'').join('')};
+    const fill=q=>{q=(q||'').toLowerCase();sel.innerHTML=list.map((s,i)=>(!q||(s.title+' '+s.name).toLowerCase().includes(q))?`<option value="${i}">${esc(INFO[s.name]?.[0]||(s.title+' ('+s.name+')'))}</option>`:'').join('')};
     if(list.length>15){flt.style.display='block';flt.value=d.filter||'';flt.oninput=()=>{fill(flt.value);make()}}
     fill(list.length>15?d.filter:'');
     if(!sel.options.length) fill('');
