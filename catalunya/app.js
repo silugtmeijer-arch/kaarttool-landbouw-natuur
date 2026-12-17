@@ -4,10 +4,9 @@
 const ICGC='https://geoserveis.icgc.cat/servei/catalunya/',IDE='https://geoserveis.ide.cat/servei/catalunya/';
 const S=(name,title,uitleg)=>({name,title,uitleg});
 const LAYERS=[
- {id:'decl',name:'Gedeclareerd gewas (SIGPAC)',grp:'Landbouw',url:'https://wms.mapa.gob.es/sigpac/wms',fi:'json',op:.7,on:true,
-  subs:[S('AU.Sigpac:linea_declaracion','Gewas aangegeven in de verzamelaanvraag','Wat de boer dit jaar heeft opgegeven voor de GLB-steun (de Spaanse "DUN", vergelijkbaar met de BRP). Zichtbaar bij ver inzoomen. Laat zien hoe het land nu gebruikt wordt.'),
-        S('AU.Sigpac:recinto','SIGPAC-percelen (recintos) met gebruik','Officiële landbouwpercelen met het SIGPAC-gebruik (bijvoorbeeld TA akker, PS weide, PR struweelweide, PA weide met bomen, FO bos). Klik voor gebruik, helling en oppervlakte.'),
-        S('AU.Sigpac:e_paisaje','Landschapselementen (SIGPAC)','Heggen, bomenrijen, stenen muurtjes en poelen die als landschapselement op het perceel geregistreerd zijn. Belangrijk voor de conditionaliteit van de GLB.')]},
+ {id:'decl',name:'SIGPAC-percelen en gebruik',grp:'Landbouw',url:'https://wms.mapa.gob.es/sigpac/wms',fi:'sigpac',op:.8,on:true,
+  subs:[S('AU.Sigpac:recinto','Percelen (recintos)','Officiële landbouwpercelen uit SIGPAC, het perceelregister voor de GLB-steun. Zichtbaar bij ver inzoomen. Klik op een perceel voor het gebruik (bijvoorbeeld akker, weide, struweelweide, bos), de gemiddelde helling, de hoogte en de oppervlakte.'),
+        S('AU.Sigpac:e_paisaje','Landschapselementen','Heggen, bomenrijen, stenen muurtjes en poelen die als landschapselement op het perceel geregistreerd zijn. Belangrijk voor de conditionaliteit van de GLB.')]},
  {id:'lcs',name:'Landgebruik volgens SIGPAC (Catalonië)',grp:'Landbouw',url:IDE+'inspire-coberta-terrestre-sigpac/wms',fi:'json',op:.6,
   subs:[S('LC.LandCoverSurfaces','SIGPAC-landgebruik','Indeling van heel Catalonië naar SIGPAC-gebruik (akker, weide, wijngaard, olijven, bos, struweel). Handig op een lager zoomniveau dan de perceellaag.')]},
  {id:'capag',name:'Landbouwgeschiktheid bodem',grp:'Landbouw',url:ICGC+'capacitat-agrologica/wms',fi:'json',op:.6,
@@ -98,8 +97,12 @@ document.getElementById('eigen').onsubmit=e=>{
 };
 
 // GetFeatureInfo: json of plain text (key = 'waarde')
+const USO={TA:'Akkerland',TH:'Moestuin',PS:'Weide (pastos)',PR:'Struweelweide (pasto arbustivo)',PA:'Weide met bomen (dehesa)',FO:'Bos',MT:'Struweel (matorral)',VI:'Wijngaard',OV:'Olijfgaard',FY:'Fruit',FS:'Noten',FF:'Fruit en noten',CI:'Citrus',IM:'Onproductief',ZU:'Bebouwd',CA:'Wegen',AG:'Water',ED:'Gebouwen',IV:'Kassen',ZC:'Concentratiezone',VO:'Wijngaard-olijf',OC:'Olijf-citrus',FL:'Fruit-noten'};
+async function sigpacAt(ll){const j=await (await fetch(`https://sigpac-hubcloud.es/servicioconsultassigpac/query/recinfobypoint/4258/${ll.lng.toFixed(6)}/${ll.lat.toFixed(6)}.json`)).json();
+  return (j||[]).slice(0,1).map(r=>({'Gebruik':(USO[r.uso_sigpac]||'')+' ('+r.uso_sigpac+')','Oppervlakte (ha)':r.superficie,'Gemiddelde helling (%)':r.pendiente_media,'Hoogte (m)':r.altitud,'Irrigatiecoëfficiënt':r.coef_regadio,'Perceel':`prov. ${r.provincia}, gem. ${r.municipio}, pol. ${r.poligono}, parc. ${r.parcela}, rec. ${r.recinto}`,_uso:r.uso_sigpac}))}
 async function gfi(d,layer,ctx,fmt){
   fmt=fmt||d.fi;
+  if(fmt==='sigpac') return sigpacAt(ctx.ll);
   const p={service:'WMS',version:'1.3.0',request:'GetFeatureInfo',layers:layer,query_layers:layer,styles:'',crs:'EPSG:3857',bbox:ctx.bbox,width:ctx.w,height:ctx.h,i:ctx.i,j:ctx.j,feature_count:3,info_format:{plain:'text/plain',html:'text/html',json:'application/json'}[fmt]};
   const t=await (await fetch(d.url+'?'+new URLSearchParams(p))).text();
   if(fmt==='plain'){
@@ -118,14 +121,14 @@ async function gfi(d,layer,ctx,fmt){
   try{const j=JSON.parse(t);return (j.features||[]).map(f=>f.properties||{})}
   catch(e){return gfi(d,layer,ctx,'html')}
 }
-const SKIP=/^(gml_id|fid|id|geom|geometry|the_geom|shape|objectid|bbox|red|green|blue|value_0|inspireid.*|beginlifespanversion|endlifespanversion|.*namespace|versionid|legalfoundation.*|localid)$/i;
+const SKIP=/^(_uso|gml_id|fid|id|geom|geometry|the_geom|shape|objectid|bbox|red|green|blue|value_0|inspireid.*|beginlifespanversion|endlifespanversion|.*namespace|versionid|legalfoundation.*|localid)$/i;
 const val=v=>typeof v==='number'?String(Math.round(v*100)/100).replace('.',','):typeof v==='object'?JSON.stringify(v):String(v);
 map.on('click',async ev=>{
   const info=document.getElementById('info'),act=LAYERS.filter(d=>d.wms&&map.hasLayer(d.wms));
   if(!act.length){info.innerHTML='<p class="s">Zet eerst een of meer lagen aan.</p>';return}
   info.innerHTML='<p class="s">Bezig met opvragen...</p>';
   const ctx=ctxAt(ev.latlng);
-  const res=await Promise.all(act.map(async d=>{if(!d.fi) return {d,f:[],none:1};try{return {d,f:await gfi(d,d.cur.name,ctx)}}catch(e){return {d,f:[],err:1}}}));
+  const res=await Promise.all(act.map(async d=>{if(!d.fi||(d.fi==='sigpac'&&d.cur.name!=='AU.Sigpac:recinto')) return {d,f:[],none:1};try{return {d,f:await gfi(d,d.cur.name,ctx)}}catch(e){return {d,f:[],err:1}}}));
   info.innerHTML=res.map(({d,f,err,none})=>{
     const rows=f.flatMap(p=>Object.entries(p).filter(([k,v])=>v!==null&&v!==''&&!SKIP.test(k)).map(([k,v])=>`<tr><td>${esc(/^(GRAY_INDEX|value|Band1|pixel)$/i.test(k)?'Waarde':k)}</td><td>${esc(val(v))}</td></tr>`));
     return `<table><tr><th colspan="2">${esc(d.name+(d.subs.length>1?': '+d.cur.title:''))}</th></tr>${rows.join('')||`<tr><td colspan="2">${none?'Alleen beeld, geen gegevens op te vragen':err?'Kon niet opvragen':'Geen gegevens op dit punt'}</td></tr>`}</table>`;
@@ -135,7 +138,7 @@ map.on('click',async ev=>{
 });
 function ctxAt(ll){
   const sz=map.getSize(),b=map.getBounds(),sw=map.options.crs.project(b.getSouthWest()),ne=map.options.crs.project(b.getNorthEast()),pt=map.latLngToContainerPoint(ll).round();
-  return {bbox:[sw.x,sw.y,ne.x,ne.y].join(','),w:sz.x,h:sz.y,i:pt.x,j:pt.y};
+  return {bbox:[sw.x,sw.y,ne.x,ne.y].join(','),w:sz.x,h:sz.y,i:pt.x,j:pt.y,ll};
 }
 
 // Kansen: vraag vaste lagen op, ongeacht wat aan staat, en leid tips af
@@ -143,7 +146,7 @@ async function kansen(ctx){
   const box=document.getElementById('kansen');box.innerHTML='<p class="s">Kansen bepalen...</p>';
   const L_=id=>LAYERS.find(d=>d.id===id);
   const q=async(id,layer)=>{try{return (await gfi(L_(id),layer,ctx))[0]||null}catch(e){return null}};
-  const [cob,cap,c,n2k,pein,bb,veg]=await Promise.all([q('cob','cobertes_2024'),q('capag','capacitat-agrologica'),q('bos','carboni_aeri_total_color_2016_2017'),q('n2k','PS.ProtectedSite'),q('pein','PS.ProtectedSite'),q('bb','AM.ForestManagementArea'),q('elev','model-alcaries-vegetacio-catalunya-lidar-1m-2021-2023')]);
+  const [sp,cob,cap,c,n2k,pein,bb,veg]=await Promise.all([q('decl','AU.Sigpac:recinto'),q('cob','cobertes_2024'),q('capag','capacitat-agrologica'),q('bos','carboni_aeri_total_color_2016_2017'),q('n2k','PS.ProtectedSite'),q('pein','PS.ProtectedSite'),q('bb','AM.ForestManagementArea'),q('elev','model-alcaries-vegetacio-catalunya-lidar-1m-2021-2023')]);
   const txt=o=>o?Object.values(o).map(String).join(' '):'';
   const kl=(cob&&(cob.class||txt(cob)))||'';
   const capv=cap?txt(cap):'';
@@ -151,16 +154,20 @@ async function kansen(ctx){
   const num=o=>{if(!o) return null;const v=Object.entries(o).find(([k,v])=>/value|gray|band|pixel|valor/i.test(k)&&!isNaN(parseFloat(v)));return v?parseFloat(v[1]):null};
   const cv=num(c),vh=num(veg);
   const tips=[];
-  const isBos=/bosc|arbr/i.test(kl),isMat=/matoll|brolla|prat|herbaci|pastur/i.test(kl),isAgr=/conreu|cultiu|vinya|olivera|fruit|regad|secan|herbaci/i.test(kl);
+  const uso=sp?._uso||'';
+  const isAgr=/conreu|cultiu|vinya|olivera|fruit|regad|secan/i.test(kl)||/^(TA|TH|VI|OV|FY|FS|FF|CI|VO|FL)$/.test(uso);
+  const isBos=(!isAgr&&/bosc|arbr/i.test(kl))||uso==='FO',isMat=(!isAgr&&/matoll|brolla|prat|pastur|herbaci/i.test(kl))||/^(PS|PR|PA|MT)$/.test(uso);
   if(isMat||(isBos&&cv!==null&&cv<60)) tips.push(['Begrazing tegen brand (silvopastoralisme)','Struweel, grasland en open bos zijn geschikt voor begrazing met schapen, geiten of koeien. Dat houdt de brandstof laag en levert vlees, kaas of melk op. In Catalonië loopt hiervoor het programma Ramats de Foc (kuddes die brandgevoelige zones begrazen, met een eigen label voor de producten). Ook past dit bij het brandpreventieplan van Pioneers of Our Time.']);
   if(vh!==null&&vh>0.5&&vh<4) tips.push(['Ladderbrandstof',`De vegetatie is hier ongeveer ${val(vh)} m hoog. Struiken van 0,5 tot 4 m vormen een "ladder" waarlangs vuur naar de boomkronen klimt. Begrazing, maaien of dunnen verlaagt dat risico.`]);
   if(isBos) tips.push(['Bosbeheer en koolstof',(cv!==null?`Er staat ongeveer ${val(cv)} ton koolstof per hectare in de bomen. `:'')+'Gericht dunnen kan brandrisico verlagen, de groei van de overige bomen versnellen en hout of biomassa (bijvoorbeeld voor biochar) opleveren. Wie koolstof extra vastlegt of behoudt, kan via een klimaatcreditproject (zoals de pilot van Pioneers of Our Time) of het Spaanse koolstofregister inkomsten krijgen.']);
   if(isAgr) tips.push(['Landbouw met natuurwaarde','Akkers en weiden in een bosrijk landschap zijn belangrijk als brandgang en als leefgebied voor akkervogels, bestuivers en roofvogels (zoals de gieren die Pioneers terugbrengt). Denk aan het behouden van extensieve akkers, akkerranden, heggen en stenen muurtjes. De eco-regelingen van het Spaanse GLB-plan betalen voor onder meer extensieve begrazing, rotatie en bodembedekking.']);
   if(/^(I|II|1|2)$/.test(capk)) tips.push(['Goede landbouwgrond',`Landbouwgeschiktheid klasse ${capk}: weinig beperkingen. Houd deze grond bij voorkeur in productie en richt natuurmaatregelen op randen en elementen.`]);
   else if(/^(VI|VII|VIII|6|7|8)$/.test(capk)) tips.push(['Beperkte landbouwgrond',`Landbouwgeschiktheid klasse ${capk}: steil, ondiep of stenig. Hier zijn begrazing, bos of natuur meestal de logische keuze.`]);
+  const hel=sp?+sp['Gemiddelde helling (%)']:0;
+  if(isAgr&&hel>15) tips.push(['Erosie op helling',`Dit perceel heeft een gemiddelde helling van ${val(hel)}%. Op akkers is dat gevoelig voor erosie bij hevige najaarsbuien. Vaste bodembedekking, terrassen en muurtjes onderhouden of omzetten naar (begraasde) weide helpen.`]);
   if(n2k||pein) tips.push(['Beschermde natuur',`Dit punt ligt in ${n2k?'Natura 2000':''}${n2k&&pein?' en ':''}${pein?'PEIN':''}. Beheer moet passen bij de instandhoudingsdoelen; daar tegenover staan Europese middelen (LIFE, GLB-agromilieumaatregelen, Natura 2000-vergoedingen) en een sterk verhaal voor producten uit het gebied.`]);
   if(bb) tips.push(['Bos met beheerplan of in publiek bezit','Hier is een beheerder (gemeente, Generalitat of eigenaar met plan). Een goed aanspreekpunt voor afspraken over begrazing, dunning of brandgangen.']);
-  const feit=[kl&&`Bodembedekking 2024: ${kl}`,capv&&`Landbouwgeschiktheid: ${capv.slice(0,80)}`,cv!==null&&`Koolstof in bomen: ${val(cv)} t C/ha`,vh!==null&&`Vegetatiehoogte: ${val(vh)} m`].filter(Boolean);
+  const feit=[sp&&`SIGPAC-gebruik: ${sp['Gebruik']}, helling ${val(sp['Gemiddelde helling (%)'])}%`,kl&&`Bodembedekking 2024: ${kl}`,capv&&`Landbouwgeschiktheid: ${capv.slice(0,80)}`,cv&&`Koolstof in bomen: ${val(cv)} t C/ha`,vh&&`Vegetatiehoogte: ${val(vh)} m`].filter(Boolean);
   box.innerHTML=(feit.length?`<p class="s">${feit.map(esc).join('<br>')}</p>`:'')+(tips.length?tips.map(([t,x])=>`<div class="tip"><b>${esc(t)}</b>${esc(x)}</div>`).join(''):'<p class="s">Geen specifieke kansen gevonden op dit punt (bijvoorbeeld bebouwing of water).</p>')+'<p class="s">Deze kansen zijn afgeleid uit open kaarten met eenvoudige regels. Gebruik ze als gespreksstarter, niet als advies op perceelniveau.</p>';
 }
 
