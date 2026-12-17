@@ -247,7 +247,7 @@ async function word(res){
     const sim=await simulatieUitDom();
     res.forEach((r,i)=>r.i=i);
     const provIds=[...new Set(res.map(r=>r.lig.provId).filter(Boolean))];
-    const uit=await KT.verslag({rings,percelen,naam,provIds,status:t=>st.textContent=t,inleiding:inleiding(res,naam,o),tips:tips(res),gebied:gebied(res),extra:async({Hd,P,PB,bullet,tabel,hNr})=>{
+    const uit=await KT.verslag({rings,percelen,naam,provIds,status:t=>st.textContent=t,inleiding:inleiding(res,naam,o),tips:tips(res),gebied:gebied(res),extra:async({Hd,P,PB,bullet,tabel,img,cap,hNr})=>{
       const B=[];
       B.push(Hd('Percelen in detail'));
       B.push(P(`${res.length} ${res.length===1?'perceel':'percelen'}, samen ${f2(o.tot)} ha. Bodem, grondwater en hoogte zijn bepaald op ongeveer 16 meetpunten binnen elk perceel: de meest voorkomende bodem en grondwatertrap, en de gemiddelde hoogte.`));
@@ -273,6 +273,7 @@ async function word(res){
         sim.rows.forEach(r=>{B.push(PB(r.naam+':',r.beheer));r.toets.forEach(t=>B.push(bullet(t)));r.eco.forEach(t=>B.push(P(t,{italics:true})))});
         if(sim.tot.length){B.push(P('Totaal bedrijf',{bold:true}));sim.tot.forEach(t=>B.push(bullet(t)))}
       } else B.push(P('Nog geen maatregelen gekozen. Kies onder "Simulatie beheer" per perceel een maatregel en maak het verslag opnieuw.',{italics:true}));
+      if(KT.renderend) try{B.push(...await KT.renderend.word({Hd,P,PB,bullet,tabel,img,cap}))}catch(e){}
       return B;
     }});
     st.textContent=`Klaar: ${uit.bestand} is gedownload (${uit.kaarten} kaarten${uit.mislukt.length?'; niet gelukt: '+uit.mislukt.join(', '):''}).`;
