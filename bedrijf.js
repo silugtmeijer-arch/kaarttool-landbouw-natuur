@@ -7,7 +7,7 @@ const BRP='https://api.pdok.nl/rvo/gewaspercelen/ogc/v1/collections/brpgewas/ite
 const ui=document.getElementById('bedrijf');
 let data={naam:'',percelen:[]};
 try{const s=JSON.parse(localStorage.getItem(SLEUTEL)||'null');if(s&&Array.isArray(s.percelen)) data=s}catch(e){}
-const bewaar=()=>{try{localStorage.setItem(SLEUTEL,JSON.stringify({naam:data.naam,percelen:schoon()}))}catch(e){zeg('Bewaren in de browser lukt niet (opslag vol of uitgeschakeld). Exporteer je percelen als bestand.')}};
+const bewaar=()=>{try{localStorage.setItem(SLEUTEL,JSON.stringify({naam:data.naam,percelen:schoon()}))}catch(e){zeg('Bewaren in de browser lukt niet (opslag vol of uitgeschakeld). Exporteer je percelen als bestand.')}document.dispatchEvent(new Event('nnl-bedrijf'))};
 
 ui.innerHTML=`<p class="s">Zet je eigen percelen in de kaart. Klik ze aan op de gewaspercelenkaart (BRP), teken ze in of laad een bestand. Alles blijft in deze browser; er gaat niets naar een server.</p>
 <input type="search" id="bnaam" placeholder="Naam van het bedrijf" style="width:100%;font-size:14px;padding:6px;border:1px solid var(--line);border-radius:6px">
