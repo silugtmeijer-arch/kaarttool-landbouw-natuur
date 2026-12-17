@@ -152,7 +152,7 @@ async function maakVerslag(opts){
   const kaartBlok=async(laag,bijschrift)=>{try{const d=await kaart(v,rings,laag);B.push(img(d,600,Math.round(600*H/W)),cap(`Kaart ${++kaartNr}. ${bijschrift}`));return true}catch(e){mislukt.push(bijschrift.split(/[.,(]/)[0]);B.push(P(`(Kaart niet beschikbaar: ${bijschrift})`,{italics:true}));return false}};
 
   // 1. lagen bemonsteren
-  const kern=LAYERS.filter(d=>d.cur&&!['ank','bodem2','dw','ndep'].includes(d.id)&&(d.grp!=='Eigen'||(d.wms&&map.hasLayer(d.wms))));
+  const kern=LAYERS.filter(d=>d.cur&&!['ank','bodem2','dw','ndep'].includes(d.id)&&(!d.verborgen||(opts.provIds||[]).includes(d.id))&&(d.grp!=='Eigen'||(d.wms&&map.hasLayer(d.wms))));
   const ankLagen=['ndep','ank','bodem2','dw'].map(id=>LAYERS.find(d=>d.id===id)).filter(d=>d&&d.subs?.length);
   const taken=[...kern.map(d=>({d,sub:d.cur})),...ankLagen.flatMap(d=>d.subs.map(sub=>({d,sub})))];
   let klaarN=0;setSt(`Kaartlagen bevragen op ${mp.length} meetpunten (0 van ${taken.length})...`);
@@ -170,10 +170,8 @@ async function maakVerslag(opts){
 
   // Titel
   B.push(new Paragraph({text:'Bedrijfsanalyse '+naam,heading:HeadingLevel.TITLE}),
-    P(`Kaartlagen en Topotijdreis · ${plaats?plaats+' · ':''}ca. ${nl(m.ha,1)} ha · ${datum}`,{color:'555555'}),
+    P(`Natuurinclusief ondernemen · ${plaats?plaats+' · ':''}ca. ${nl(m.ha,1)} ha · ${datum}`,{color:'555555'}),
     P('Automatisch gemaakt met Natuurondernemer NL (NNL, prototype). Controleer de conclusies en vul de duiding aan.',{italics:true,color:'555555'}));
-  // 1. Samenvatting
-  B.push(Hd('Samenvatting'));
   const sam=[`Het bedrijf heeft ${rings.length} ${rings.length===1?'perceel':'percelen'} in de analyse, samen ongeveer ${nl(m.ha,1)} ha${plaats?`, bij ${plaats}`:''}.`];
   if(brp)sam.push(brp.hit?`${pct(brp)}% van de meetpunten ligt op een opgegeven landbouwperceel (BRP). Gewassen: ${gewas||cat}.`:'Op de meetpunten liggen geen opgegeven landbouwpercelen (BRP).');
   if(bod&&bod.hit)sam.push(`Bodem: ${(bod.rows.find(r=>/name|naam|omschrijving/i.test(r[0]))||bod.rows[0])[1]}.`);
@@ -183,15 +181,31 @@ async function maakVerslag(opts){
   if(n2k)sam.push(n2k.hit?`${pct(n2k)}% van de meetpunten ligt in een Natura 2000-gebied.`:'De percelen liggen niet in Natura 2000.');
   if(dwIn.length)sam.push(`Drinkwaterbescherming: (deels) in ${dwIn.join(', ').toLowerCase()}.`);
   if(cb!==undefined)sam.push(`Koolstofbalans landbouwgrond gemiddeld ${nl(cb)} ton C/ha/jaar: ${DUID.altr_a06_ri_bodemcbalans(cb).toLowerCase()}.`);
-  sam.forEach(t=>B.push(bullet(t)));
-
-  // 2. Gebied en werkwijze
+  const H={Hd,P,PB,bullet,tabel,img,cap,hNr:()=>hNr};
+  const feiten={plaats,ha:m.ha,brp,nnn,n2k,dwIn,cb,pct,gewas,cat};
+  // 1. Inleiding: het bedrijf
+  B.push(Hd('Inleiding: het bedrijf'));
+  B.push(P('Dit verslag geeft een eerste beeld van wat dit bedrijf kan bijdragen aan natuur en landschap in het gebied, en wat dat kan opleveren. Het is bedoeld als basis voor het gesprek tussen boer, adviseur, terreinbeheerder, agrarisch collectief en provincie. Eerst komen het bedrijf als geheel, tips voor een natuurinclusieve bedrijfsvoering en de plannen in het gebied. Daarna volgen de details per perceel en per kaart.'));
+  if(opts.inleiding){const ex=await opts.inleiding(H,feiten);if(ex)B.push(...ex)}
+  B.push(P('In het kort',{bold:true}));
+  (opts.inleiding?sam.slice(1):sam).forEach(t=>B.push(bullet(t)));
   setSt('Kaarten maken...');
-  B.push(Hd('Bedrijf en werkwijze'));
   await kaartBlok(null,'Luchtfoto (PDOK, actueel) met de percelen in roze. Schaalbalk linksonder.');
-  B.push(P(`De percelen zijn in Natuurondernemer NL onder "Mijn bedrijf" aangeklikt, ingetekend of ingelezen. Elke kaartlaag is per perceel bevraagd op ongeveer 16 punten in een regelmatig raster binnen het perceel (GetFeatureInfo), samen ${mp.length} punten. Per kaartlaag staat eerst het beeld voor het hele bedrijf en daarna per perceel. De tabellen hieronder vatten samen wat de lagen op die punten zeggen. Kleine afwijkingen tussen de punten kunnen gemist zijn.`));
 
-  if(opts.extra){setSt('Percelen, kruidenrijk grasland en simulatie...');const ex=await opts.extra({Hd,P,PB,bullet,tabel,img,cap,hNr:()=>hNr});if(ex)B.push(...ex)}
+  // 2. Tips natuurinclusief
+  B.push(Hd('Tips voor een natuurinclusieve bedrijfsvoering'));
+  if(opts.tips){const ex=await opts.tips(H,feiten);if(ex)B.push(...ex)}
+  const kansen=[];
+  if(/natuur|gras/i.test(gewas+cat))kansen.push('Er is grasland of natuurterrein opgegeven: begrazing, maaien en afzet van maaisel (voer, strooisel, bodemverbeteraar) zijn concrete samenwerkingskansen met een terreinbeheerder.');
+  ank.filter(u=>u.d.id==='ank'&&u.s.hit&&KANS[u.sub.name]).forEach(u=>{const w=waarde(u.s);kansen.push(`${INFO[u.sub.name]?.[0]||u.sub.title}${w!==undefined?` (gemiddeld ${nl(w)}${DUID[u.sub.name]?', '+DUID[u.sub.name](w).toLowerCase():''})`:''}: ${KANS[u.sub.name]}`)});
+  if(kansen.length){B.push(P('Kansen uit de landelijke kaarten (RIVM, Atlas Natuurlijk Kapitaal)',{bold:true}));kansen.forEach(t=>B.push(bullet(t)))}
+
+  // 3. Gebiedsambities en gebiedsprocessen
+  B.push(Hd('Gebiedsambities en gebiedsprocessen: zo draag je bij'));
+  if(opts.gebied){const ex=await opts.gebied(H,feiten);if(ex)B.push(...ex)}
+  if(dwIn.length)B.push(PB('Drinkwater.',`Het bedrijf ligt (deels) in ${dwIn.join(', ').toLowerCase()}. Extensieve teelten, minder bemesting en natuurinclusieve randen zijn hier extra waardevol. Vraag het drinkwaterbedrijf en de provincie naar het gebiedsdossier en vergoedingen.`));
+
+  if(opts.extra){setSt('Percelen, kruidenrijk grasland en simulatie...');const ex=await opts.extra(H);if(ex)B.push(...ex)}
 
   // Per kaartlaag
   B.push(Hd('Analyse per kaartlaag'));
@@ -227,16 +241,6 @@ async function maakVerslag(opts){
   B.push(Hd(`${hNr}.${++tn} Nu: luchtfoto`,2),P('Zie kaart 1.'));
   B.push(Hd(`${hNr}.${++tn} Tijdlijn`,2),tabel(tj.map(j=>[String(j),'']),['Jaar','Wat verandert er in het gebied?']));
 
-  // 5. Kansen
-  B.push(Hd('Kansen voor boer en beheerder'));
-  const kansen=[];
-  if(nnn?.hit)kansen.push('Het bedrijf ligt (deels) in het NNN. Gewone intensivering ligt niet voor de hand; wel beheer dat de natuurdoelen dient, zoals extensieve begrazing, maaien en hooien, eventueel met een beheerovereenkomst.');
-  if(/natuur|gras/i.test(gewas+cat))kansen.push('Er is grasland of natuurterrein opgegeven: begrazing, maaien en afzet van maaisel (voer, strooisel, bodemverbeteraar) zijn concrete samenwerkingskansen.');
-  if(dwIn.length)kansen.push('Door de drinkwaterbescherming zijn extensieve teelten, minder bemesting en natuurinclusieve randen extra waardevol; vraag naar vergoedingen via het drinkwaterbedrijf of de provincie.');
-  if(n2k?.hit)kansen.push('In of bij Natura 2000 spelen stikstof en vergunningen. Extensivering of omschakeling kan hier gericht ondersteund worden; check de actuele regelingen.');
-  ank.filter(u=>u.d.id==='ank'&&u.s.hit&&KANS[u.sub.name]).forEach(u=>{const w=waarde(u.s);kansen.push(`${INFO[u.sub.name]?.[0]||u.sub.title}${w!==undefined?` (gemiddeld ${nl(w)}${DUID[u.sub.name]?', '+DUID[u.sub.name](w).toLowerCase():''})`:''}: ${KANS[u.sub.name]}`)});
-  (kansen.length?kansen:['Geen specifieke kansen afgeleid; bespreek de kaarten met boer en beheerder.']).forEach(t=>B.push(bullet(t)));
-
   // 6. Gespreksagenda
   B.push(Hd('Gespreksagenda boer en terreinbeheerder'));
   const ag=['Wie is eigenaar en wie is gebruiker van de grond? Eigendom is geen open data; controleer dit bij het Kadaster of de beheerder.'];
@@ -248,10 +252,11 @@ async function maakVerslag(opts){
   ag.push('Welk eindbeeld heeft de beheerder voor ogen, en wat wil de boer over tien jaar met het bedrijf?','Wat laat de Topotijdreis zien over vroeger gebruik, en zit daar een kans in (oude kavels, water, houtwallen)?');
   ag.forEach(t=>B.push(bullet(t)));
 
-  // 7. Bronnen
-  B.push(Hd('Bronnen en beperkingen'));
+  // Bronnen en werkwijze
+  B.push(Hd('Werkwijze, bronnen en beperkingen'));
+  B.push(P(`De percelen zijn in Natuurondernemer NL onder "Mijn bedrijf" aangeklikt, ingetekend of ingelezen. Elke kaartlaag is per perceel bevraagd op ongeveer 16 punten in een regelmatig raster binnen het perceel, samen ${mp.length} punten. Kleine afwijkingen tussen de punten kunnen gemist zijn.`));
   ['Gewaspercelen: RVO, BRP, via PDOK. Bodemkaart, grondwaterspiegeldiepte en geomorfologische kaart: Basisregistratie Ondergrond (BRO), via PDOK.','Hoogte: AHN, via PDOK. Luchtfoto: Beeldmateriaal Nederland, via PDOK. NNN: provincies, via PDOK. Natura 2000: RVO, via PDOK.','Stikstof, bodem, ecosysteemdiensten en drinkwater: RIVM, Atlas Natuurlijk Kapitaal.','Historische kaarten: Kadaster, via de Historische tijdreis-diensten van Esri Nederland (dezelfde kaarten als topotijdreis.nl).',
-   `Beperkingen: de analyse gebruikt ongeveer 16 meetpunten per perceel (${mp.length} in totaal); RIVM-lagen zijn landelijke modelkaarten; de stikstofkaart is oud (voor actuele cijfers: AERIUS). Eigendom, natuurbeheertypen en ANLb-gebieden zitten niet in deze lagen. De tekst is automatisch samengesteld en vraagt om eigen duiding.`].forEach(t=>B.push(bullet(t)));
+   `Beperkingen: de analyse gebruikt ongeveer 16 meetpunten per perceel (${mp.length} in totaal); RIVM-lagen zijn landelijke modelkaarten; de stikstofkaart is oud (voor actuele cijfers: AERIUS). Eigendom van grond is geen open data. De kaarten van het natuurbeheerplan komen van de provincie en kunnen per jaar veranderen. De tekst is automatisch samengesteld en vraagt om eigen duiding.`].forEach(t=>B.push(bullet(t)));
 
   setSt('Word-bestand maken...');
   const doc=new Document({creator:'Natuurondernemer NL (NNL)',title:'Bedrijfsanalyse '+naam,styles:{default:{document:{run:{font:'Calibri',size:22}}}},sections:[{children:B}]});

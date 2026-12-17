@@ -99,7 +99,7 @@ async function analyseer(p){
   stappen.push(`Instandhouden als ${TYPE[doel].naam}: ${n}, bij voorkeur strorijke vaste mest; ${doel==='3'?'weiden naar draagkracht, richtlijn 1,5 GVE/ha':'richtlijn 1 GVE/ha'}. Maaien kan later (vanaf juni) voor bloei en zaadzetting.`);
   const ligTxt=[];
   if(lig.zg) ligTxt.push(lig.zg.grasland?'In ANLb-zoekgebied open grasland: kruidenrijk grasland kan via het collectief.':'Buiten ANLb-zoekgebied open grasland: geen ANLb-vergoeding voor graslandbeheer, wel eco-regeling.');
-  else ligTxt.push('ANLb-zoekgebied voor deze plek niet bekend in de tool; kijk in het natuurbeheerplan van de provincie.');
+  else ligTxt.push((lig.prov&&KT.NIET_OPEN?.[lig.prov]?KT.NIET_OPEN[lig.prov]+' ':'')+'ANLb-zoekgebied voor deze plek niet bekend in de tool; kijk in het natuurbeheerplan van de provincie.');
   if(lig.ambitie) ligTxt.push('Ambitiekaart natuurbeheerplan: hier staat een natuurambitie.');
   else if(lig.ambitie===false) ligTxt.push('Ambitiekaart natuurbeheerplan: geen natuurambitie op dit perceel.');
   if(lig.nnn) ligTxt.push('Ligt in het Natuurnetwerk (NNN).'); else if(lig.nnnNabij) ligTxt.push('Ligt binnen ca. 300 m van het Natuurnetwerk: kansen voor buffer en verbinding.');
@@ -149,7 +149,7 @@ function toon(res){
     <ol style="margin:0 0 6px;padding-left:20px">${r.stappen.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>
     <p class="s" style="margin:0">Opbrengst daalt van meer dan 10 naar ${TYPE[r.doel].ds} ton ds/ha; voederwaarde 500-800 VEM/kg ds. Bij melkkoeien tot ca. 25% van het rantsoen blijft de melkproductie vrijwel gelijk.</p>
     <div class="rij" style="display:flex;gap:6px;margin-top:6px"><button type="button" class="licht azet" data-id="${esc(r.p.id)}" style="padding:4px 10px;font-size:12.5px;background:#fff;color:var(--acc);border:1px solid var(--acc)">Neem kruidenrijk grasland op in de simulatie</button></div></details>`).join('')}
-  <p class="s">Het Word-verslag bevat dit alles plus per kaartlaag een kaart met legenda, de Topotijdreis, de simulatie, kansen en een gespreksagenda. Het maken duurt ongeveer een minuut.</p>
+  <p class="s">Het Word-verslag begint met een inleiding over het bedrijf, tips voor een natuurinclusieve bedrijfsvoering en hoe het bedrijf bijdraagt aan de plannen in het gebied. Daarna volgen de percelen in detail, de simulatie, per kaartlaag een kaart met legenda, de Topotijdreis en een gespreksagenda. Het maken duurt ongeveer een minuut.</p>
   <p class="s" id="astat" aria-live="polite"></p>
   <p class="s">Bronnen: <a href="${BRON_KRG}" target="_blank" rel="noopener">Factsheet kruidenrijk grasland</a> (BoerenNatuur en collectieven, graslandtypen W. Schippers, 2022); PDOK (BRP, Bodemkaart, BRO grondwater, AHN, NNN, Natura 2000, ruimtelijke plannen); natuurbeheerplannen 2026 van de provincie. Per perceel ca. 16 meetpunten op modelkaarten; indicatief, geen veldmeting.</p>
   <form method="dialog" style="justify-content:flex-end;gap:8px"><button type="button" id="aword">Maak Word-verslag</button><button class="licht" style="background:#fff;color:var(--acc);border:1px solid var(--acc)">Sluiten</button></form>`;
@@ -165,15 +165,91 @@ async function simulatieUitDom(){
   const tot=[...document.querySelectorAll('#stotaal p, #stotaal li')].map(p=>p.textContent.trim()).filter(t=>t&&!/^Bronnen:/.test(t));
   return {rows,tot};
 }
+// ---------- Rapport: inleiding, tips en gebiedsambities (bedrijfsniveau) ----------
+const ha=rs=>f2(rs.reduce((s,r)=>s+r.p.ha,0));
+const namen=rs=>rs.map(r=>pnaam(r.p,r.i)).join(', ');
+const isGras=r=>/gras/i.test(r.p.gewas||''),isNat=r=>/natuur/i.test(r.p.gewas||''),isBouw=r=>!isGras(r)&&!isNat(r);
+const zgAan=r=>r.lig.zg&&Object.values(r.lig.zg).some(Boolean);
+function richting(r){
+  const l=r.lig,w=[];
+  if(l.nnn) return ['Natuur of natuurbeheer','ligt in het Natuurnetwerk'];
+  if(l.ambitie) return ['Natuur of natuurbeheer op termijn','natuurambitie op de ambitiekaart van de provincie'];
+  if(zgAan(r)) w.push('in ANLb-zoekgebied '+Object.entries(r.lig.zg).filter(([,v])=>v).map(([k])=>KT.simulatie.LG[k]).join(', '));
+  if(l.nnnNabij) w.push('binnen ca. 300 m van het Natuurnetwerk');
+  if(r.vocht==='nat') w.push('natte grond');
+  if(r.groep==='veen') w.push('veengrond');
+  if(w.length) return ['Extensiever: agrarisch natuurbeheer, kruidenrijk grasland of randen',w.join('; ')];
+  return ['Productie, natuurinclusief','geen natuurambitie of zoekgebied bekend; winst zit in randen, bodem en eco-regeling'];
+}
+function inleiding(res,naam,o){return async({P,PB,tabel},F)=>{
+  const B=[],provs=[...new Set(res.map(r=>r.lig.prov).filter(Boolean))];
+  B.push(P(`${naam} ligt${F.plaats?' bij '+F.plaats:''}${provs.length?' in de provincie '+provs.join(' en '):''}. In deze analyse ${res.length===1?'zit 1 perceel':'zitten '+res.length+' percelen'}, samen ${f2(o.tot)} ha.`));
+  B.push(PB('Gebruik nu (BRP):',Object.entries(o.per).sort((a,b)=>b[1]-a[1]).map(([g,h])=>g+' '+f2(h)+' ha').join('; ')+'.'));
+  const grp={};res.forEach(r=>{const k=r.groep||'onbekend';grp[k]=(grp[k]||0)+r.p.ha});
+  const vo={};res.forEach(r=>{const k=r.vocht||'onbekend';vo[k]=(vo[k]||0)+r.p.ha});
+  B.push(PB('Bodem en water:',`bodem ${Object.entries(grp).sort((a,b)=>b[1]-a[1]).map(([g,h])=>g+' '+f2(h)+' ha').join(', ')}; grondwater ${Object.entries(vo).sort((a,b)=>b[1]-a[1]).map(([g,h])=>g+' '+f2(h)+' ha').join(', ')}.`));
+  B.push(PB('Ligging:',o.ligt.length?o.ligt.join(', ')+'.':'geen percelen in of bij Natuurnetwerk, natuurambitie of ANLb-zoekgebied (voor zover bekend in de tool).'));
+  return B}}
+function tips(res){return async({P,PB,bullet,tabel})=>{
+  const B=[];
+  B.push(P('Gebruiksmogelijkheden per perceel',{bold:true}));
+  B.push(P('Een eerste richting per perceel, afgeleid uit ligging, bodem en water. Bespreek dit met de boer: bedrijfsvoering, pacht en wensen bepalen wat echt kan.'));
+  B.push(tabel(res.map(r=>{const [rt,why]=richting(r);return [pnaam(r.p,r.i),f2(r.p.ha),r.p.gewas||'onbekend',rt,why]}),['Perceel','ha','Gebruik nu','Richting','Waarom']));
+  B.push(P('Tips',{bold:true}));
+  const T=[],m=(f)=>res.filter(f);
+  const gras=m(isGras),bouw=m(isBouw),veen=m(r=>r.groep==='veen'),zand=m(r=>r.groep==='zand'&&/droog/.test(r.vocht||'')),klei=m(r=>r.groep==='klei'),nat=m(r=>r.vocht==='nat');
+  const nnnB=m(r=>r.lig.nnn||r.lig.nnnNabij),amb=m(r=>r.lig.ambitie&&!r.lig.nnn),zgG=m(r=>r.lig.zg?.grasland),zgA=m(r=>r.lig.zg?.akker);
+  if(gras.length) T.push(['Kruidenrijk grasland',`Op ${namen(gras)} (${ha(gras)} ha) kan het grasland stap voor stap kruidenrijker worden (zie per perceel welk type haalbaar is). Minder bemesten, later maaien en het maaisel afvoeren zijn de sleutel. Kruidenrijk grasland telt mee in de eco-regeling${zgG.length?'; in het ANLb-zoekgebied open grasland ('+namen(zgG)+') ook via het agrarisch collectief':''}.`]);
+  if(gras.length) T.push(['Weidegang en later maaien','Weidegang telt mee in de eco-regeling. Later maaien en een deel van het land laten staan geeft weidevogels en insecten een kans.']);
+  if(bouw.length) T.push(['Akkerranden en bufferstroken',`Langs ${namen(bouw)} kunnen kruidenrijke akkerranden of bufferstroken langs sloten. Ze tellen mee in de eco-regeling${zgA.length?', en in het ANLb-zoekgebied open akkerland ('+namen(zgA)+') kan het collectief ze vergoeden, bijvoorbeeld voor akkervogels':''}.`]);
+  if(bouw.length) T.push(['Bouwplan',`Groenbedekking na de oogst, rustgewassen (granen) en stikstofbindende gewassen (veldbonen, luzerne) in de vruchtwisseling zijn goed voor de bodem en leveren eco-punten op.`]);
+  if(veen.length) T.push(['Veengrond',`Op ${namen(veen)}: een hoger waterpeil remt de afbraak van veen en de uitstoot van CO2. Vraag het waterschap naar peilbeheer en vergoedingen. Niet scheuren.`]);
+  if(zand.length) T.push(['Droge zandgrond',`Op ${namen(zand)}: meer organische stof (compost, vaste mest, groenbemesters) houdt water en voedingsstoffen beter vast. Bloemrijk grasland past hier goed.`]);
+  if(klei.length) T.push(['Kleigrond',`Op ${namen(klei)}: alleen rijden als de grond het toelaat, lichte machines en meer organische stof houden de structuur goed.`]);
+  if(nat.length) T.push(['Natte percelen',`${namen(nat)} ${nat.length===1?'is':'zijn'} van nature nat. Extensief grasland, plas-dras of natte natuur passen hier vaak beter dan intensief gebruik, en het scheelt kosten voor ontwatering.`]);
+  if(nnnB.length) T.push(['Overgang naar natuur',`${namen(nnnB)} ${nnnB.length===1?'ligt':'liggen'} in of vlak bij het Natuurnetwerk. Extensiever beheer, bufferstroken en landschapselementen (houtwal, poel, haag) verbinden het natuurgebied met je land. Dat is een goed begin van een gesprek met de terreinbeheerder.`]);
+  if(amb.length) T.push(['Natuurambitie',`Op ${namen(amb)} wil de provincie op termijn natuur. Denk aan langdurige beheerafspraken, ruil of functieverandering, in overleg met provincie en terreinbeheerder (zie het volgende hoofdstuk).`]);
+  const doel=[...new Set(res.flatMap(r=>(r.wrn?.doel||[]).filter(d=>d.perceel||d.omgeving).map(d=>d.naam)))];
+  if(doel.length) T.push(['Soorten in de buurt',`In of rond de percelen zijn doelsoorten waargenomen: ${doel.slice(0,10).join(', ')}. Maatregelen voor deze soorten (nestbescherming, later maaien, akkerranden, hagen) leveren het meest op.`]);
+  T.push(['Landschapselementen','Houtwallen, hagen, poelen en natuurvriendelijke oevers geven leefgebied voor insecten en vogels en maken het landschap aantrekkelijker. Vaak zijn er provinciale of gemeentelijke regelingen of ANLb voor dooradering.']);
+  T.push(['Reken het door','Kies per perceel een maatregel onder "Simulatie beheer" in de tool. Je ziet dan de eco-punten, of ANLb mogelijk is, wat de terreinbeheerder wint en hoe groot het subsidiegat is.']);
+  T.forEach(([k,t])=>B.push(PB(k+'.',t)));
+  return B}}
+function gebied(res){return async({P,PB,bullet})=>{
+  const B=[];
+  B.push(P('Provincie, waterschap, terreinbeheerders en agrarische collectieven werken in gebiedsprocessen aan natuur, water en stikstof. Hieronder staat waar dit bedrijf in die plannen valt en hoe het kan bijdragen.'));
+  const per={};res.forEach(r=>{const k=r.lig.prov||'Onbekende provincie';(per[k]=per[k]||[]).push(r)});
+  for(const [prov,rs] of Object.entries(per)){
+    B.push(P('Natuurbeheerplan provincie '+prov,{bold:true}));
+    if(!rs.some(r=>r.lig.zg||r.lig.ambitie!=null)){B.push(P((KT.NIET_OPEN?.[prov]||(rs[0].lig.provId?'De kaarten van het natuurbeheerplan van '+prov+' konden nu niet worden opgevraagd; probeer het later opnieuw.':'De kaarten van het natuurbeheerplan zijn voor deze plek niet in de tool beschikbaar.'))+' Kijk op de website van de provincie of vraag het agrarisch collectief in de regio.'));continue}
+    const amb=rs.filter(r=>r.lig.ambitie),zg=rs.filter(zgAan);
+    if(amb.length) B.push(bullet(`Natuurambitie op ${amb.length} ${amb.length===1?'perceel':'percelen'} (${ha(amb)} ha): ${namen(amb)}. Hier wil de provincie op termijn natuur. Bijdragen kan met langdurig natuurbeheer, grondruil of functieverandering naar natuur; voor functieverandering kent de provincie een vergoeding voor de waardedaling van de grond. Neem contact op met de provincie en de terreinbeheerder in het gebied.`));
+    else B.push(bullet('Geen van de percelen ligt op de ambitiekaart (voor zover bekend in de tool). Bijdragen kan via agrarisch natuurbeheer, de eco-regeling en landschapselementen.'));
+    if(zg.length){const lg=[...new Set(zg.flatMap(r=>Object.entries(r.lig.zg).filter(([,v])=>v).map(([k])=>KT.simulatie.LG[k])))];
+      B.push(bullet(`ANLb-zoekgebied (${lg.join(', ')}) op ${zg.length} ${zg.length===1?'perceel':'percelen'} (${ha(zg)} ha): ${namen(zg)}. Je doet mee via het agrarisch collectief in de regio: het collectief heeft het contract met de provincie, maakt het gebiedsplan en sluit met jou een beheerafspraak. Een overzicht van de collectieven staat op boerennatuur.nl.`));
+      if(rs[0].lig.provId==='flv') B.push(bullet('Doelsoorten in Flevoland: open akkerland '+KT.simulatie.SOORT.akker+'; open grasland '+KT.simulatie.SOORT.grasland+'; dooradering '+KT.simulatie.SOORT.dooradering+'.'))}
+    else B.push(bullet('Geen van de percelen ligt in het zoekgebied voor agrarisch natuurbeheer (ANLb), voor zover bekend in de tool. Vraag het collectief of er toch mogelijkheden zijn, bijvoorbeeld voor water of klimaat.'));
+  }
+  const nnn=res.filter(r=>r.lig.nnn||r.lig.nnnNabij),n2k=res.filter(r=>r.lig.n2k);
+  if(nnn.length) B.push(PB('Natuurnetwerk.',`${namen(nnn)} ${nnn.length===1?'ligt':'liggen'} in of binnen ca. 300 m van het Natuurnetwerk. De terreinbeheerder in de buurt (bijvoorbeeld Staatsbosbeheer, Natuurmonumenten of de Landschappen) kan een partner zijn voor begrazing, maaien, een overgangszone of bufferstroken.`));
+  if(n2k.length) B.push(PB('Natura 2000.',`${namen(n2k)} ${n2k.length===1?'ligt':'liggen'} in een Natura 2000-gebied. Rond deze gebieden werkt de provincie aan natuurherstel en stikstof. Extensiveren of omschakelen kan daarin passen; vraag de provincie naar het gebiedsproces.`));
+  B.push(PB('Water.','Het waterschap werkt aan waterpeil, waterkwaliteit (Kaderrichtlijn Water) en wateropvang. Natuurvriendelijke oevers, bufferstroken en een aangepast peil zijn vaak mogelijk met een vergoeding, soms via het agrarisch collectief.'));
+  const visies=[...new Set(res.flatMap(r=>r.plan.filter(x=>/visie|Provinciaal plan/.test(x.soort)).map(x=>x.soort+': '+x.naam)))];
+  if(visies.length) B.push(PB('Visies en plannen op de percelen.',visies.slice(0,8).join('; ')+'. Zie per perceel de links naar de regels.'));
+  B.push(PB('Landelijk beleid.','Wat er vanuit Den Haag aankomt over stikstof, mest, GLB en natuur staat in het tabblad "Visie (actueel)" van de tool.'));
+  return B}}
+
 async function word(res){
   const btn=dlg.querySelector('#aword'),st=dlg.querySelector('#astat');btn.disabled=true;btn.textContent='Verslag maken...';
   const naam=KT.bedrijf.data.naam||'Mijn bedrijf',o=overzicht(res);
   const percelen=res.map((r,i)=>({naam:pnaam(r.p,i),rings:ringen(r.p.geometry)})).filter(x=>x.rings.length),rings=percelen.flatMap(x=>x.rings);
   try{
     const sim=await simulatieUitDom();
-    const uit=await KT.verslag({rings,percelen,naam,status:t=>st.textContent=t,extra:async({Hd,P,PB,bullet,tabel,img,cap,hNr})=>{
+    res.forEach((r,i)=>r.i=i);
+    const provIds=[...new Set(res.map(r=>r.lig.provId).filter(Boolean))];
+    const uit=await KT.verslag({rings,percelen,naam,provIds,status:t=>st.textContent=t,inleiding:inleiding(res,naam,o),tips:tips(res),gebied:gebied(res),extra:async({Hd,P,PB,bullet,tabel,img,cap,hNr})=>{
       const B=[];
-      B.push(Hd('Percelen'));
+      B.push(Hd('Percelen in detail'));
       B.push(P(`${res.length} ${res.length===1?'perceel':'percelen'}, samen ${f2(o.tot)} ha. Bodem, grondwater en hoogte zijn bepaald op ongeveer 16 meetpunten binnen elk perceel: de meest voorkomende bodem en grondwatertrap, en de gemiddelde hoogte.`));
       B.push(tabel(res.map((r,i)=>[pnaam(r.p,i),r.p.gewas||'onbekend',f2(r.p.ha),bodemTxt(r),r.g||'onbekend',r.h!=null?f2(r.h):'onbekend']),['Perceel','Huidig gebruik (BRP)','ha','Bodem','Grondwater','Maaiveld (m NAP)']));
       B.push(PB('Ligging:',o.ligt.length?o.ligt.join(', ')+'.':'geen percelen in of bij Natuurnetwerk, ambitie of zoekgebied (voor zover bekend in de tool).'));

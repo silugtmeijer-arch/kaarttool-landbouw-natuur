@@ -73,7 +73,10 @@ async function gfi(url,laag,ll){
   const p=map.options.crs.project(ll),m=60;
   const u=url+'?'+new URLSearchParams({service:'WMS',version:'1.3.0',request:'GetFeatureInfo',layers:laag,query_layers:laag,styles:'',crs:'EPSG:3857',
     bbox:[p.x-m,p.y-m,p.x+m,p.y+m].join(','),width:101,height:101,i:50,j:50,info_format:'application/json',feature_count:1});
-  try{const j=await (await fetch(u)).json();return (j.features||[]).length>0}catch(e){return null}
+  try{const j=await (await fetch(u)).json();return (j.features||[]).length>0}catch(e){}
+  // Sommige diensten (ArcGIS) geven geen JSON: probeer XML
+  try{const r=await fetch(u.replace('info_format=application%2Fjson','info_format=text%2Fxml'));if(!r.ok) return null;const t=await r.text();
+    if(/ServiceException/i.test(t)) return null;return /<FIELDS\b|featureMember|<gml:|<[a-z0-9_]+:[A-Za-z0-9_]+ [^>]*fid=/i.test(t)}catch(e){return null}
 }
 const laagVan=(id,re)=>{const d=KT.LAYERS.find(x=>x.id===id);if(!d||!d.subs?.length) return null;const s=re?d.subs.find(s=>re.test(s.name)):d.subs[0];return s?{url:d.url,naam:s.name}:null};
 const cache={};
@@ -81,19 +84,32 @@ async function ligging(p){
   if(cache[p.id]) return cache[p.id];
   const ll=punt(p.geometry);
   const q=(l)=>l?gfi(l.url,l.naam,ll):Promise.resolve(null);
-  const prov=ll.lat>52.25&&ll.lat<52.75&&ll.lng>5.1&&ll.lng<6.0?'flv':ll.lat>52.95&&ll.lat<53.56&&ll.lng>6.18&&ll.lng<7.25?'gro':ll.lat>52.75&&ll.lat<53.5&&ll.lng>5.3&&ll.lng<6.45?'fry':null;
-  const BRON={flv:{akker:/zoekgebied_akkerland/i,grasland:/zoekgebied_grasland/i,dooradering:/zoekgebied_dooradering/i,ambitie:/^gn_imna_natuur_ambitie$/i},
+  // Provincie via PDOK (bestuurlijke gebieden) op een punt binnen het perceel
+  const pv=KT.provincie?await KT.provincie(ll):{id:null,naam:null},prov=pv.id;
+  const pd=prov&&KT.LAYERS.find(x=>x.id===prov);
+  if(pd?.klaar) try{await pd.klaar}catch(e){}
+  // Vaste namen voor Flevoland, Groningen en Fryslân (live gecontroleerd); andere provincies op naam en titel van de kaart
+  const VAST={flv:{akker:/zoekgebied_akkerland/i,grasland:/zoekgebied_grasland/i,dooradering:/zoekgebied_dooradering/i,ambitie:/^gn_imna_natuur_ambitie$/i},
     gro:{akker:/^Natuurbeheerplan2026ZoekgebiedAgrarisch-A12/,grasland:/^Natuurbeheerplan2026ZoekgebiedAgrarisch-A11/,dooradering:/^Natuurbeheerplan2026ZoekgebiedAgrarisch-A15/,ambitie:/^Natuurbeheerplan2026BeheergebiedAmbitie$/},
-    fry:{ambitie:/BeheergebiedAmbitie/,agrarisch:/AgrarischZoekGebied/}}[prov]||{};
+    fry:{ambitie:/BeheergebiedAmbitie/,agrarisch:/AgrarischZoekGebied/}};
+  const AGR=/zoek.?gebied.?agrar|agrarisch.?zoek|agrarisch natuurbeheer|(^|[_ ])agz|anlb.?(openstelling|zoek|leefgebied)|leefgebied|weidevogelgrasland|\bA1[125](\.\d+)?\b/i;
+  const subVan=re=>{if(!pd?.subs?.length) return null;const i=KT.kiesSub?KT.kiesSub(pd.subs,re):pd.subs.findIndex(s=>re.test(s.name));return i>=0?{url:pd.url,naam:pd.subs[i].name}:null};
+  const BRON=prov&&VAST[prov]?Object.fromEntries(Object.entries(VAST[prov]).map(([k,re])=>[k,laagVan(prov,re)])):prov?{
+    ambitie:subVan(/ambitie/i),
+    akker:subVan(new RegExp('(?=.*('+AGR.source+'))(?=.*(A12|akker))','i')),
+    grasland:subVan(new RegExp('(?=.*('+AGR.source+'))(?=.*(A11|grasland))','i')),
+    dooradering:subVan(new RegExp('(?=.*('+AGR.source+'))(?=.*(A15|dooradering))','i')),
+    agrarisch:subVan(AGR)}:{};
+  if(BRON.akker||BRON.grasland||BRON.dooradering) delete BRON.agrarisch;
   const nnnL=laagVan('nnn'),n2kL=laagVan('n2k');
   const rond=[[300,0],[-300,0],[0,300],[0,-300]].map(([dx,dy])=>{const c=map.options.crs.project(ll);return map.options.crs.unproject(L.point(c.x+dx,c.y+dy))});
-  const pl=k=>BRON[k]?q(laagVan(prov,BRON[k])):Promise.resolve(null);
+  const pl=k=>BRON[k]?q(BRON[k]):Promise.resolve(null);
   const [akker,gras,door,agr,ambitie,nnn,n2k,...nnnRond]=await Promise.all([pl('akker'),pl('grasland'),pl('dooradering'),pl('agrarisch'),pl('ambitie'),
     q(nnnL),q(n2kL),...rond.map(r=>nnnL?gfi(nnnL.url,nnnL.naam,r):Promise.resolve(null))]);
-  // Fryslân kent één agrarisch zoekgebied: geldt dan voor alle leefgebieden
-  const zg=prov==='fry'?(agr===null?null:{akker:agr,grasland:agr,dooradering:agr}):([akker,gras,door].some(v=>v!==null)?{akker,grasland:gras,dooradering:door}:null);
-  const PROV={flv:'Flevoland',gro:'Groningen',fry:'Fryslân'};
-  return cache[p.id]={zg,ambitie,nnn,n2k,nnnNabij:nnnRond.some(Boolean),prov:PROV[prov]||null,ll};
+  // Eén agrarisch zoekgebied (zoals Fryslân): geldt dan voor alle leefgebieden
+  const zg=BRON.agrarisch?(agr===null?null:{akker:agr,grasland:agr,dooradering:agr}):([akker,gras,door].some(v=>v!==null)?{akker,grasland:gras,dooradering:door}:null);
+  const bronnen=Object.fromEntries(Object.entries(BRON).filter(([,v])=>v).map(([k,v])=>[k,v.naam]));
+  return cache[p.id]={zg,ambitie,nnn,n2k,nnnNabij:nnnRond.some(Boolean),prov:pv.naam||null,provId:prov,bronnen,ll};
 }
 
 // Toets per perceel. Kleur: g (past), o (kan, met voorwaarden), r (niet via deze route), n (onbekend).
@@ -184,7 +200,7 @@ async function teken(){
     <p style="margin:4px 0"><b>Eco-punten per ha bedrijf:</b> ${perHa.map((v,j)=>`${DOELEN[j]} ${fmt(v,2)}`).join(' · ')}</p>${jaar}
     <p style="margin:4px 0"><b>Subsidiegat:</b> ${tot.gatBekend?(tot.gat>0?eur(tot.gat)+' per jaar te dekken uit andere bronnen (provincie, terreinbeheerder, gebiedsfonds, ketenpremie)':'geen tekort op de ingevulde percelen'):'vul bij een perceel de saldi in'}.</p>
     <p style="margin:8px 0 2px"><b>Wat wint de terreinbeheerder?</b></p>${tot.winst.length?`<ul style="margin:0;padding-left:18px">${tot.winst.map(w=>`<li>${w}</li>`).join('')}</ul>`:'<p class="s" style="margin:0">Nog geen maatregelen die aansluiten op leefgebied, Natuurnetwerk of Natura 2000.</p>'}
-    <p class="s" style="margin:8px 0 0">Bronnen: natuurbeheerplannen 2026 van Flevoland, Groningen en Fryslân (doelsoorten: Flevoland), RVO eco-regeling (punten en waarde 2025), RVO eco-regeling 2027, PDOK (NNN, Natura 2000). ANLb-zoekgebied en ambitiekaart nu voor Flevoland, Groningen en Fryslân.</p></div>`;
+    <p class="s" style="margin:8px 0 0">Bronnen: natuurbeheerplannen 2026 en 2027 van Flevoland, Fryslân, Groningen, Overijssel, Gelderland, Utrecht, Noord-Holland, Zuid-Holland en Zeeland (doelsoorten: Flevoland), RVO eco-regeling (punten en waarde 2025), RVO eco-regeling 2027, PDOK (provinciegrenzen, NNN, Natura 2000). Drenthe, Noord-Brabant en Limburg hebben geen open kaart van het natuurbeheerplan.</p></div>`;
 }
 document.addEventListener('nnl-bedrijf',()=>{clearTimeout(teken.t);teken.t=setTimeout(teken,300)});
 // Wacht tot de kaartlagen hun sublagen kennen (nodig voor de ligging)
