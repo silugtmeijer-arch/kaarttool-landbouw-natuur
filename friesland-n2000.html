@@ -56,7 +56,8 @@ details p,details li{color:var(--muted)}
   <div class="filters">
     <label><input type="checkbox" id="fN2k" checked> Mogelijk grond in Natura 2000 (landbouwpercelen in het gebied, dicht bij het erf)</label>
     <label><input type="checkbox" id="fZone" checked> of mogelijk grond in de 500 m-zone (extensief volgens kabinetsvoorstel)</label>
-    <label><input type="checkbox" id="f80"> Alleen erven met netaansluiting 3x80A (zelf invullen, zie uitleg)</label>
+    <label><input type="checkbox" id="f80"> Alleen erven met (waarschijnlijk) 3x80A</label>
+    <label style="margin-left:22px"><input type="checkbox" id="fSjv"> ook erven in een postcodegebied met hoog stroomverbruik (gemiddeld 10.000 kWh of meer)</label>
   </div>
   <div class="leg"><span><i style="background:var(--n2k)"></i>Natura 2000</span><span><i style="background:var(--zone)"></i>Zone 500 m</span><span><i style="background:#9ccc65"></i>Landbouwperceel in N2000</span><span><i style="background:#ffd54f"></i>Landbouwperceel in zone</span><span><i style="background:var(--erf);border-radius:50%"></i>Erf</span></div>
   <div id="sum"></div>
@@ -74,9 +75,11 @@ details p,details li{color:var(--muted)}
     </ul>
   </details>
   <details><summary>Netaansluiting 3x80A</summary>
-    <p>De aansluitwaarde per adres is geen open data. Liander publiceert alleen totalen per postcodegebied van minimaal 10 aansluitingen, en sinds 2025 zonder aansluittype. Vul de aansluiting daarom per erf in, bijvoorbeeld na contact met de ondernemer of met diens toestemming via de netbeheerder. Je invoer blijft alleen in deze browser bewaard.</p>
+    <p>Bron: Liander kleinverbruiksgegevens, peildatum 1 januari 2024. Dat is het laatste jaar waarin Liander het aansluittype publiceerde. Per postcodegebied van minimaal 10 aansluitingen staat het meest voorkomende type (bijvoorbeeld 3x25 of 3x80), welk aandeel dat heeft en het gemiddelde jaarverbruik.</p>
+    <p>Wat het wel zegt: staat er 3x80, dan heeft het grootste deel van de aansluitingen in dat gebied 3x80A. Op een erf in zo'n gebied is 3x80A dus waarschijnlijk. Een hoog gemiddeld verbruik wijst op zware gebruikers in de buurt.</p>
+    <p>Wat het niet zegt: de aansluiting van één adres. Een boerderij met 3x80A in een gebied waar vooral woningen met 3x25 liggen, valt hier niet op. Grootverbruikers (meer dan 3x80A) staan niet in dit bestand. Zekerheid geeft alleen de ondernemer of, met diens toestemming, de netbeheerder. Kies dan zelf de aansluiting in de lijst; jouw keuze gaat voor de bron en blijft alleen in deze browser bewaard.</p>
   </details>
-  <p class="s">Bronnen: PDOK (RVO Natura 2000, BRP gewaspercelen 2025, Kadaster BAG). Kabinetsvoorstel: Tweede Kamer, bijlage zonering 2026.</p>
+  <p class="s">Bronnen: PDOK (RVO Natura 2000, BRP gewaspercelen 2025, Kadaster BAG), Liander open data kleinverbruik 2024. Kabinetsvoorstel: Tweede Kamer, bijlage zonering 2026.</p>
 </aside>
 <div id="map"></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -147,6 +150,18 @@ const net=JSON.parse(localStorage.getItem(NET_KEY)||'{}');
 const NET_OPTS=[['','onbekend'],['kv','kleiner dan 3x80A'],['3x80','3x80A'],['gv','grootverbruik (>3x80A)']];
 
 let ERVEN=[];
+let KV=null;
+fetch('data/liander-kv2024-friesland.json').then(r=>r.json()).then(j=>{KV=j.rijen;ERVEN.forEach(kvLink);render()}).catch(()=>{});
+function kvFind(pc){
+  if(!KV||!pc) return null;pc=pc.replace(/\s/g,'').toUpperCase();
+  let lo=0,hi=KV.length-1,f=-1;
+  while(lo<=hi){const m=(lo+hi)>>1;if(KV[m][0]<=pc){f=m;lo=m+1}else hi=m-1}
+  for(let i=f;i>=0&&i>f-5;i--){const r=KV[i];if(r[0]<=pc&&pc<=r[1])return r}
+  return null;
+}
+function kvLink(e){const r=kvFind(e.postcode);e.kv=r?{type:r[2],perc:r[3],n:r[4],sjv:r[5]}:null}
+const SJV_HOOG=10000;
+const netGuess=e=>net[e.id]||(e.kv&&e.kv.type==='3x80'?'3x80?':'');
 const status=t=>$('status').textContent=t;
 
 async function analyse(){
@@ -211,7 +226,7 @@ async function analyse(){
         if(w){const p=w.f.properties;e.adres=`${p.openbare_ruimte} ${p.huisnummer}${p.huisletter||''}${p.toevoeging?'-'+p.toevoeging:''}`;e.postcode=p.postcode;e.plaats=p.woonplaats}
       }catch(err){}
       if(++done%20===0){status(`Adressen: ${done} van ${erfAll.length}`);render()}}}));
-    ERVEN=erfAll;render();
+    erfAll.forEach(kvLink);ERVEN=erfAll;render();
     status(`Klaar. ${erfAll.length} erven gevonden. Landbouwgrond in Natura 2000: ${parcN} percelen (${(haN/1e4).toFixed(0)} ha). In de 500 m-zone: ${parcZ} percelen (${(haZ/1e4).toFixed(0)} ha).`);
     $('csv').disabled=false;
   }catch(err){status('Fout: '+err.message+'. Probeer het opnieuw of kies minder gebieden.')}
@@ -219,25 +234,31 @@ async function analyse(){
 }
 
 function visible(){
-  const fN=$('fN2k').checked,fZ=$('fZone').checked,f80=$('f80').checked;
+  const fN=$('fN2k').checked,fZ=$('fZone').checked,f80=$('f80').checked,fS=$('fSjv').checked;
   return ERVEN.filter(e=>{
     const land=(!fN&&!fZ)||(fN&&e.hN>0)||(fZ&&(e.hZ>0||e.lig!=='nabij'));
-    return land&&(!f80||net[e.id]==='3x80');
+    const g=netGuess(e);return land&&(!f80||g==='3x80'||g==='3x80?'||(fS&&!net[e.id]&&e.kv&&e.kv.sjv>=SJV_HOOG));
   }).sort((a,b)=>(b.hN+b.hZ)-(a.hN+a.hZ));
+}
+function kvCell(e){
+  if(e.kv==null&&e.postcode&&KV) kvLink(e);
+  if(!e.kv) return '<span style="color:#5b6168">'+(e.postcode?'niet gevonden':'-')+'</span>';
+  const k=e.kv,hot=k.type==='3x80';
+  return `<span class="tag" style="background:${hot?'#b3261e':'#78808a'}">${esc(k.type)}</span> ${Math.round(k.perc)}% van ${k.n}<br><span style="color:#5b6168">gem. ${k.sjv.toLocaleString('nl-NL')} kWh${k.sjv>=SJV_HOOG?' (hoog)':''}</span>`;
 }
 function render(){
   const v=visible();gErf.clearLayers();
-  v.forEach(e=>L.circleMarker(toLL([e.x,e.y]),{radius:6,color:'#fff',weight:1.5,fillColor:'#b3261e',fillOpacity:.9}).bindPopup(`<b>${esc(e.adres||'Erf zonder woonadres')}</b><br>${esc(e.postcode||'')} ${esc(e.plaats||'')}<br>${esc(e.gebied)}: ${esc(e.lig)}${e.d?` (${e.d} m)`:''}<br>Stallen/schuren: ${e.n}, ${e.stal} m²<br>Grond in N2000 binnen bereik: ${e.hN.toFixed(1)} ha<br>Grond in zone binnen bereik: ${e.hZ.toFixed(1)} ha`).addTo(gErf));
+  v.forEach(e=>L.circleMarker(toLL([e.x,e.y]),{radius:6,color:'#fff',weight:1.5,fillColor:'#b3261e',fillOpacity:.9}).bindPopup(`<b>${esc(e.adres||'Erf zonder woonadres')}</b><br>${esc(e.postcode||'')} ${esc(e.plaats||'')}<br>${esc(e.gebied)}: ${esc(e.lig)}${e.d?` (${e.d} m)`:''}<br>Stallen/schuren: ${e.n}, ${e.stal} m²<br>Grond in N2000 binnen bereik: ${e.hN.toFixed(1)} ha<br>Grond in zone binnen bereik: ${e.hZ.toFixed(1)} ha<br>Liander postcodegebied: ${e.kv?esc(e.kv.type)+' ('+Math.round(e.kv.perc)+'% van '+e.kv.n+')':'onbekend'}`).addTo(gErf));
   $('sum').textContent=ERVEN.length?`${v.length} van ${ERVEN.length} erven voldoen aan het filter.`:'';
-  $('tbl').innerHTML=v.length?`<tr><th>Adres</th><th>Gebied</th><th>Ligging</th><th title="Landbouwgrond in Natura 2000 binnen het ingestelde bereik van het erf, van welk bedrijf dan ook">ha N2000 in bereik</th><th title="Landbouwgrond in de 500 m-zone binnen het ingestelde bereik van het erf">ha zone in bereik</th><th>Aansluiting</th></tr>`+v.map(e=>`<tr data-id="${e.id}"><td>${esc(e.adres||'-')}<br><span style="color:#5b6168">${esc(e.postcode||'')} ${esc(e.plaats||'')}</span></td><td>${esc(e.gebied)}</td><td><span class="tag ${e.lig==='in N2000'?'t-in':e.lig==='in zone'?'t-zone':'t-nabij'}">${esc(e.lig)}</span></td><td>${e.hN.toFixed(1)}</td><td>${e.hZ.toFixed(1)}</td><td><select data-id="${e.id}" aria-label="Netaansluiting">${NET_OPTS.map(([k,t])=>`<option value="${k}"${(net[e.id]||'')===k?' selected':''}>${t}</option>`).join('')}</select></td></tr>`).join(''):'';
+  $('tbl').innerHTML=v.length?`<tr><th>Adres</th><th>Gebied</th><th>Ligging</th><th title="Landbouwgrond in Natura 2000 binnen het ingestelde bereik van het erf, van welk bedrijf dan ook">ha N2000 in bereik</th><th title="Landbouwgrond in de 500 m-zone binnen het ingestelde bereik van het erf">ha zone in bereik</th><th title="Meest voorkomende aansluiting in het postcodegebied (Liander 2024)">Liander postcodegebied</th><th>Aansluiting (zelf)</th></tr>`+v.map(e=>`<tr data-id="${e.id}"><td>${esc(e.adres||'-')}<br><span style="color:#5b6168">${esc(e.postcode||'')} ${esc(e.plaats||'')}</span></td><td>${esc(e.gebied)}</td><td><span class="tag ${e.lig==='in N2000'?'t-in':e.lig==='in zone'?'t-zone':'t-nabij'}">${esc(e.lig)}</span></td><td>${e.hN.toFixed(1)}</td><td>${e.hZ.toFixed(1)}</td><td>${kvCell(e)}</td><td><select data-id="${e.id}" aria-label="Netaansluiting">${NET_OPTS.map(([k,t])=>`<option value="${k}"${(net[e.id]||'')===k?' selected':''}>${t}</option>`).join('')}</select></td></tr>`).join(''):'';
 }
 $('tbl').addEventListener('change',ev=>{const s=ev.target.closest('select');if(!s)return;if(s.value)net[s.dataset.id]=s.value;else delete net[s.dataset.id];localStorage.setItem(NET_KEY,JSON.stringify(net));render()});
 $('tbl').addEventListener('click',ev=>{if(ev.target.closest('select'))return;const tr=ev.target.closest('tr[data-id]');if(!tr)return;const e=ERVEN.find(x=>x.id===tr.dataset.id);if(e)map.setView(toLL([e.x,e.y]),15)});
-['fN2k','fZone','f80'].forEach(id=>$(id).onchange=render);
+['fN2k','fZone','f80','fSjv'].forEach(id=>$(id).onchange=render);
 $('run').onclick=analyse;
 $('csv').onclick=()=>{
-  const rows=[['adres','postcode','plaats','gebied','ligging','afstand_m','stallen_m2','ha_n2000_binnen_bereik','ha_zone_binnen_bereik','aansluiting','lat','lon']];
-  visible().forEach(e=>{const [lat,lon]=toLL([e.x,e.y]);rows.push([e.adres,e.postcode,e.plaats,e.gebied,e.lig,e.d,e.stal,e.hN.toFixed(1),e.hZ.toFixed(1),(NET_OPTS.find(o=>o[0]===(net[e.id]||''))||[])[1],lat.toFixed(5),lon.toFixed(5)])});
+  const rows=[['adres','postcode','plaats','gebied','ligging','afstand_m','stallen_m2','ha_n2000_binnen_bereik','ha_zone_binnen_bereik','aansluiting_zelf','liander_meest_voorkomend','liander_aandeel_pct','liander_aantal','liander_sjv_kwh','lat','lon']];
+  visible().forEach(e=>{const [lat,lon]=toLL([e.x,e.y]);rows.push([e.adres,e.postcode,e.plaats,e.gebied,e.lig,e.d,e.stal,e.hN.toFixed(1),e.hZ.toFixed(1),(NET_OPTS.find(o=>o[0]===(net[e.id]||''))||[])[1],e.kv?e.kv.type:'',e.kv?e.kv.perc:'',e.kv?e.kv.n:'',e.kv?e.kv.sjv:'',lat.toFixed(5),lon.toFixed(5)])});
   const csv='\ufeff'+rows.map(r=>r.map(c=>`"${String(c??'').replace(/"/g,'""')}"`).join(';')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='friesland-erven-n2000.csv';a.click();
 };
