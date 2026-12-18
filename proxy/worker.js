@@ -12,6 +12,7 @@
 //   /dso/<pad>      -> DSO publieke API's (o.a. omgevingsdocumenten/api/presenteren/v8/...)
 //   /rp/<pad>       -> Ruimtelijke plannen opvragen v4
 //   /limburg?<wms>  -> WMS provincie Limburg (geen CORS bij de bron)
+//   /status         -> welke sleutels er zijn en of DSO op pre of prod staat (geen geheimen)
 // Alleen lezen: GET, en POST alleen voor zoekvragen (pad eindigt op _zoek).
 
 const HERKOMST = ['https://silugtmeijer-arch.github.io', 'http://localhost:8765'];
@@ -39,6 +40,7 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
     const url = new URL(req.url);
     const [, dienst, ...rest] = url.pathname.split('/');
+    if (dienst === 'status') return Response.json({ dso: env.DSO_KEY ? (env.DSO_OMGEVING === 'prod' ? 'prod' : 'pre') : null, rp: !!env.RP_KEY }, { headers: h });
     if (!BRON[dienst]) return new Response('Onbekende route', { status: 404, headers: h });
     const pad = rest.join('/');
     if (pad.includes('..')) return new Response('Ongeldig pad', { status: 400, headers: h });
