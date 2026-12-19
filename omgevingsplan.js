@@ -1,10 +1,10 @@
 // Actuele plannen op een punt, via de eigen tussenserver (proxy/worker.js) die de API-sleutels geheim houdt:
 //  - Ruimtelijke plannen v4 (bestemmingsplannen, structuurvisies, voorbereidingsbesluiten; actueel, incl. TAM-omgevingsplannen)
 //  - DSO omgevingsdocumenten (omgevingsplan, -visie, -verordening, programma's onder de Omgevingswet)
-// Zonder tussenserver doet dit bestand niets. Adres instellen: PROXY hieronder, of voor een test
+// Tussenserver: https://nnl-proxy.silugtmeijer.workers.dev (Cloudflare-account van Sil). Ander adres testen:
 // localStorage.setItem('nnl-proxy','https://...') in de browserconsole.
 {
-const PROXY=(()=>{try{return localStorage.getItem('nnl-proxy')||''}catch(e){return ''}})()||'';
+const PROXY=(()=>{try{return localStorage.getItem('nnl-proxy')||''}catch(e){return ''}})()||'https://nnl-proxy.silugtmeijer.workers.dev';
 const KT=window.KT,map=KT.map,esc=KT.esc;
 if(PROXY&&window.proj4){
 const RD='+proj=sterea +lat_0=52.15616055555555 +lon_0=5.38763888888889 +k=0.9999079 +x_0=155000 +y_0=463000 +ellps=bessel +towgs84=565.417,50.3319,465.552,-0.398957,0.343988,-1.8774,4.0725 +units=m +no_defs';
