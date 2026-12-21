@@ -50,13 +50,15 @@ const PEIN={
  'Massís de les Salines':{tekst:'Bergmassief langs de Franse grens met beuken-, kurkeik- en steeneikbossen. Valt binnen Natura 2000-gebied ES5120001 (zie daar voor doelen en maatregelen).'},
  "Garriga d'Empordà":{ha:548,tekst:"Ook Natura 2000-gebied ES5120025 (zie daar). Openbaar terrein, sinds 1992 beschermd (Decreet 328/1992)."}
 };
+for(const g of Object.values(N2K)){g.type=T(g.type);g.ligging=T(g.ligging);g.doelen=g.doelen.map(x=>T(x));g.maatregelen=g.maatregelen.map(x=>T(x));g.boer=T(g.boer);g.bronnen=g.bronnen.map(([t,u])=>[T(t),u])}
+for(const q of Object.values(PEIN)) q.tekst=T(q.tekst);
 const codes=objs=>[...new Set((objs||[]).flatMap(o=>Object.values(o||{}).join(' ').match(/ES\d{7}/g)||[]))];
 const peinNamen=objs=>[...new Set((objs||[]).map(o=>o&&(o.name_text||o['Name text']||o.nom||'')).filter(Boolean))];
 function html(objsN,objsP){
  const e=KT.esc,out=[];
  for(const c of codes(objsN)){const s=N2K[c];
-  if(!s){out.push(`<div class="tip"><b>Natura 2000 ${e(c)}</b>Voor dit gebied is nog geen samenvatting gemaakt. <a href="${SDF(c)}" target="_blank" rel="noopener">EEA-gebiedsformulier</a> · <a href="${INSTR}" target="_blank" rel="noopener">beheerinstrument</a></div>`);continue}
-  out.push(`<details class="kd n2kd" open><summary><b>Natura 2000: ${e(s.naam)}</b><span>${e(c)}</span></summary><p class="s">${e(s.type)}, ${s.ha.toLocaleString('nl-NL')} ha. ${e(s.ligging)}</p><p><b>Doelen</b></p><ul>${s.doelen.map(x=>`<li>${e(x)}</li>`).join('')}</ul><p><b>Maatregelen</b></p><ul>${s.maatregelen.map(x=>`<li>${e(x)}</li>`).join('')}</ul><p><b>Wat betekent dit voor boeren en begrazing?</b><br>${e(s.boer)}</p><p class="s">${s.bronnen.map(([t,u])=>`<a href="${u}" target="_blank" rel="noopener">${e(t)}</a>`).join(' · ')}</p></details>`)}
+  if(!s){out.push(`<div class="tip"><b>Natura 2000 ${e(c)}</b>${T('Voor dit gebied is nog geen samenvatting gemaakt.')} <a href="${SDF(c)}" target="_blank" rel="noopener">${T('EEA-gebiedsformulier')}</a> · <a href="${INSTR}" target="_blank" rel="noopener">${T('beheerinstrument')}</a></div>`);continue}
+  out.push(`<details class="kd n2kd" open><summary><b>Natura 2000: ${e(s.naam)}</b><span>${e(c)}</span></summary><p class="s">${e(s.type)}, ${s.ha.toLocaleString(KT.LOC)} ha. ${e(s.ligging)}</p><p><b>${T('Doelen')}</b></p><ul>${s.doelen.map(x=>`<li>${e(x)}</li>`).join('')}</ul><p><b>${T('Maatregelen')}</b></p><ul>${s.maatregelen.map(x=>`<li>${e(x)}</li>`).join('')}</ul><p><b>${T('Wat betekent dit voor boeren en begrazing?')}</b><br>${e(s.boer)}</p><p class="s">${s.bronnen.map(([t,u])=>`<a href="${u}" target="_blank" rel="noopener">${e(t)}</a>`).join(' · ')}</p></details>`)}
  for(const n of peinNamen(objsP)){const p=PEIN[n];if(p) out.push(`<div class="tip"><b>PEIN: ${e(n)}${p.ha?` (${p.ha} ha)`:''}</b>${e(p.tekst)}</div>`)}
  return out.join('');
 }

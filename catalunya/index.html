@@ -48,37 +48,39 @@ dialog#hulp h2{color:var(--ink);font-size:17px;margin:0 0 8px}dialog#hulp ol{pad
 button.snel{background:#fff;color:var(--acc);border:1px solid var(--acc);padding:4px 10px;font-size:13px}
 details.n2kd ul{margin:4px 0 8px;padding-left:18px}details.n2kd li{margin-bottom:3px}details.n2kd summary b{color:var(--ink)}
 .lay-n2k{filter:sepia(1) hue-rotate(55deg) saturate(2.5)}.lay-pein{filter:sepia(1) hue-rotate(5deg) saturate(3)}
+.taal{display:flex;gap:4px;justify-content:flex-end;margin:-6px 0 6px}.taal button{padding:2px 7px;font-size:12px;background:#fff;color:var(--acc);border:1px solid var(--line)}.taal button[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
 .tip{border-left:3px solid var(--acc);padding:4px 8px;margin:0 0 8px;font-size:13px}.tip b{display:block}
 </style>
 </head>
 <body>
 <aside>
-  <h1>Gebiedsanalyse Catalonië <small style="font-weight:400;color:var(--muted)">GAC</small></h1>
-  <p class="s">Prototype. Open kaartlagen van de Generalitat (ICGC, IDEC) en de Spaanse overheid (SIGPAC) over elkaar. Klik op de kaart voor informatie op dat punt. Start in de Muga-vallei (Alt Empordà), het gebied van Pioneers of Our Time.</p>
-  <button type="button" id="hulpknop">Hoe werkt het?</button>
-  <form id="zoek"><input type="search" id="q" placeholder="Zoek plaats, adres of toponiem"><button>Zoek</button></form>
+  <div id="taal" class="taal" role="group" aria-label="Taal / Language / Idioma / Llengua"></div>
+  <h1><span data-t>Gebiedsanalyse Catalonië</span> <small style="font-weight:400;color:var(--muted)">GAC</small></h1>
+  <p class="s" data-t="html.intro">Prototype. Open kaartlagen van de Generalitat (ICGC, IDEC) en de Spaanse overheid (SIGPAC) over elkaar. Klik op de kaart voor informatie op dat punt. Start in de Muga-vallei (Alt Empordà), het gebied van Pioneers of Our Time.</p>
+  <button type="button" id="hulpknop" data-t>Hoe werkt het?</button>
+  <form id="zoek"><input type="search" id="q" placeholder="Zoek plaats, adres of toponiem" data-tp><button data-t>Zoek</button></form>
   <ul id="hits"></ul>
-  <div class="rij" style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 0"><button type="button" class="snel" data-v="42.306,2.72,13">Albanyà</button><button type="button" class="snel" data-v="42.33,2.83,12">Muga-vallei</button><button type="button" class="snel" data-v="41.75,1.6,8">Heel Catalonië</button></div>
-  <h2>Kaartlagen</h2>
+  <div class="rij" style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 0"><button type="button" class="snel" data-v="42.306,2.72,13">Albanyà</button><button type="button" class="snel" data-v="42.33,2.83,12" data-t>Muga-vallei</button><button type="button" class="snel" data-v="41.75,1.6,8" data-t>Heel Catalonië</button></div>
+  <h2 data-t>Kaartlagen</h2>
   <div id="layers"></div>
-  <h2>Mijn bedrijf: analyse en verslag</h2>
+  <h2 data-t>Mijn bedrijf: analyse en verslag</h2>
   <div id="bedrijf"></div>
-  <h2>Simulatie beheer en premies</h2>
+  <h2 data-t>Simulatie beheer en premies</h2>
   <div id="simulatie"></div>
-  <h2>Beleid en gebiedsprocessen</h2>
-  <details class="kd"><summary>Plannen en visies voor de Muga-vallei<span>links</span></summary>
+  <h2 data-t>Beleid en gebiedsprocessen</h2>
+  <details class="kd" data-t="html.plannen"><summary>Plannen en visies voor de Muga-vallei<span>links</span></summary>
   <p><b>Generalitat:</b> <a href="https://gencat.cat/territori/plans/ptp_comarques_gironines/RCA_141_2011/O5_Estructura_sistema_espais_oberts_150.pdf" target="_blank" rel="noopener">Pla territorial parcial Comarques Gironines, kaart open ruimte</a> (welk buitengebied beschermd, agrarisch of strategisch is) en de <a href="https://content.catpaisatge.net/uploads/CP_CG_Bloc1_42b341aeab.pdf" target="_blank" rel="noopener">Landschapscatalogus Comarques Gironines</a> (landschapsdoelen per eenheid).</p>
   <p><b>Natuur:</b> <a href="https://mediambient.gencat.cat/ca/05_ambits_dactuacio/patrimoni_natural/senp_catalunya/xarxa_natura_2000/documents/zec/index.html" target="_blank" rel="noopener">beheerinstrument Natura 2000</a> en het <a href="https://mediambient.gencat.cat/web/.content/home/ambits_dactuacio/patrimoni_natural/senp_catalunya/el_sistema/plans_especials_de_proteccio_del_medi_natural_i_del_paisatge/plans_aprovats_definitivament/Documentacio/pla_especial_alta-garrotxa/pla_proteccio_alta_garrotxa_aprovacio_definitiva_1_memoria.pdf" target="_blank" rel="noopener">beschermingsplan Alta Garrotxa</a>. Klik op een Natura 2000-gebied voor de samenvatting.</p>
   <p><b>Gemeenten:</b> de laag <i>Ruimtelijke plannen</i> toont de bestemmingen uit de gemeentelijke plannen (Mapa Urbanístic de Catalunya).</p>
   <p><b>Gebiedsprocessen:</b> <a href="https://www.salines-bassegoda.org/en/nature/protected-spaces/" target="_blank" rel="noopener">Consorci Salines-Bassegoda</a> (samenwerking van de gemeenten rond de beschermde gebieden) en <a href="https://rewildingeurope.com/rew-project/pioneers-of-our-time/" target="_blank" rel="noopener">Pioneers of Our Time</a> (brandpreventie met begrazing, oeverherstel Muga, klimaatcredits).</p>
   </details>
-  <h2>Eigen kaartlaag toevoegen (WMS)</h2>
-  <p class="s">Bijvoorbeeld een dienst uit de <a href="https://ide.cat/geonetwork/srv/cat/catalog.search#/search?facet.q=category%2Fservice" target="_blank" rel="noopener">IDEC-catalogus</a>. Plak de WMS-url.</p>
-  <form id="eigen" style="flex-wrap:wrap"><input type="search" id="wmsnaam" placeholder="Naam (optioneel)"><input type="search" id="wmsurl" placeholder="https://.../wms" required><button>Voeg toe</button></form>
-  <p class="s" style="margin-top:12px">Bronnen: Institut Cartogràfic i Geològic de Catalunya (ICGC), Infraestructura de Dades Espacials de Catalunya (IDEC, Generalitat), Ministerio de Agricultura (SIGPAC), Dirección General del Catastro, Mapa Urbanístic de Catalunya. Open data.</p>
+  <h2 data-t>Eigen kaartlaag toevoegen (WMS)</h2>
+  <p class="s" data-t="html.eigen">Bijvoorbeeld een dienst uit de <a href="https://ide.cat/geonetwork/srv/cat/catalog.search#/search?facet.q=category%2Fservice" target="_blank" rel="noopener">IDEC-catalogus</a>. Plak de WMS-url.</p>
+  <form id="eigen" style="flex-wrap:wrap"><input type="search" id="wmsnaam" placeholder="Naam (optioneel)" data-tp><input type="search" id="wmsurl" placeholder="https://.../wms" required><button data-t>Voeg toe</button></form>
+  <p class="s" style="margin-top:12px" data-t="html.bronnen">Bronnen: Institut Cartogràfic i Geològic de Catalunya (ICGC), Infraestructura de Dades Espacials de Catalunya (IDEC, Generalitat), Ministerio de Agricultura (SIGPAC), Dirección General del Catastro, Mapa Urbanístic de Catalunya. Open data.</p>
 </aside>
 <div id="map"></div>
-<dialog id="hulp">
+<dialog id="hulp" data-t="html.hulp">
   <h2>Hoe werkt de kaarttool Catalonië?</h2>
   <p>Met deze kaart leg je open kaartlagen over landbouw, bodem, bos, brandrisico en natuur over elkaar. Bedoeld als startpunt voor het gesprek tussen boeren, overheden en gebiedsprojecten zoals Pioneers of Our Time in de Muga-vallei.</p>
   <ol>
@@ -95,21 +97,25 @@ details.n2kd ul{margin:4px 0 8px;padding-left:18px}details.n2kd li{margin-bottom
   <form method="dialog" style="justify-content:flex-end"><button>Begrepen</button></form>
 </dialog>
 <aside id="rechts">
-  <h2 style="margin-top:0">Op dit punt</h2>
-  <div id="info"><p class="s">Klik op een locatie in de kaart. Je ziet dan per actieve laag wat die over deze plek zegt.</p></div>
-  <h2>Kansen op dit punt</h2>
-  <div id="kansen"><p class="s">Klik op de kaart. De tool kijkt dan naar bodembedekking, landbouwgeschiktheid, bosvoorraad en beschermde natuur, en geeft aan welke kansen er liggen.</p></div>
-  <h2>Legenda en uitleg</h2>
-  <div id="legenda"><p class="s">Zet een kaartlaag aan om de legenda en uitleg te zien.</p></div>
+  <h2 style="margin-top:0" data-t>Op dit punt</h2>
+  <div id="info"><p class="s" data-t>Klik op een locatie in de kaart. Je ziet dan per actieve laag wat die over deze plek zegt.</p></div>
+  <h2 data-t>Kansen op dit punt</h2>
+  <div id="kansen"><p class="s" data-t>Klik op de kaart. De tool kijkt dan naar bodembedekking, landbouwgeschiktheid, bosvoorraad en beschermde natuur, en geeft aan welke kansen er liggen.</p></div>
+  <h2 data-t>Legenda en uitleg</h2>
+  <div id="legenda"><p class="s" data-t>Zet een kaartlaag aan om de legenda en uitleg te zien.</p></div>
 </aside>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet.vectorgrid@1.3.0/dist/Leaflet.VectorGrid.bundled.js"></script>
 <script src="../lib/proj4.js"></script>
-<script src="app.js?v=6"></script>
-<script src="n2000.js?v=1"></script>
-<script src="verslag.js?v=4"></script>
-<script src="bedrijf.js?v=1"></script>
-<script src="sim.js?v=1"></script>
-<script src="analyse.js?v=2"></script>
+<script src="i18n.js?v=1"></script>
+<script src="i18n-ui.js?v=1"></script>
+<script src="i18n-inhoud.js?v=1"></script>
+<script>GAC_I18N.vertaalDom(document);GAC_I18N.kiezer(document.getElementById('taal'));document.title=T(document.title)</script>
+<script src="app.js?v=7"></script>
+<script src="n2000.js?v=2"></script>
+<script src="verslag.js?v=5"></script>
+<script src="bedrijf.js?v=2"></script>
+<script src="sim.js?v=2"></script>
+<script src="analyse.js?v=3"></script>
 </body>
 </html>
