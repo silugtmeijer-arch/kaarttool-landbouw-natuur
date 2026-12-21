@@ -107,9 +107,12 @@ async function ligging(p){
   const [akker,gras,door,agr,ambitie,nnn,n2k,...nnnRond]=await Promise.all([pl('akker'),pl('grasland'),pl('dooradering'),pl('agrarisch'),pl('ambitie'),
     q(nnnL),q(n2kL),...rond.map(r=>nnnL?gfi(nnnL.url,nnnL.naam,r):Promise.resolve(null))]);
   // Eén agrarisch zoekgebied (zoals Fryslân): geldt dan voor alle leefgebieden
-  const zg=BRON.agrarisch?(agr===null?null:{akker:agr,grasland:agr,dooradering:agr}):([akker,gras,door].some(v=>v!==null)?{akker,grasland:gras,dooradering:door}:null);
+  let zg=BRON.agrarisch?(agr===null?null:{akker:agr,grasland:agr,dooradering:agr}):([akker,gras,door].some(v=>v!==null)?{akker,grasland:gras,dooradering:door}:null);
+  // Noord-Brabant: geen kaartdienst; ambitie en zoekgebied uit de download (brabant.js)
+  let amb=ambitie;
+  if(prov==='nb'&&KT.nb){const r=await KT.nb.op(ll);if(r.ok){const z=c=>r.zoek.includes(c)?c:null;zg={akker:z('A12'),grasland:z('A11'),dooradering:z('A15')};amb=r.ambitie?r.ambitie.naam:null;BRON.ambitie={naam:'Brabant ambitiekaart (download)'};BRON.agrarisch={naam:'Brabant zoekgebied agrarisch (download)'}}}
   const bronnen=Object.fromEntries(Object.entries(BRON).filter(([,v])=>v).map(([k,v])=>[k,v.naam]));
-  return cache[p.id]={zg,ambitie,nnn,n2k,nnnNabij:nnnRond.some(Boolean),prov:pv.naam||null,provId:prov,bronnen,ll};
+  return cache[p.id]={zg,ambitie:amb,nnn,n2k,nnnNabij:nnnRond.some(Boolean),prov:pv.naam||null,provId:prov,bronnen,ll};
 }
 
 // Toets per perceel. Kleur: g (past), o (kan, met voorwaarden), r (niet via deze route), n (onbekend).
@@ -200,7 +203,7 @@ async function teken(){
     <p style="margin:4px 0"><b>Eco-punten per ha bedrijf:</b> ${perHa.map((v,j)=>`${DOELEN[j]} ${fmt(v,2)}`).join(' · ')}</p>${jaar}
     <p style="margin:4px 0"><b>Subsidiegat:</b> ${tot.gatBekend?(tot.gat>0?eur(tot.gat)+' per jaar te dekken uit andere bronnen (provincie, terreinbeheerder, gebiedsfonds, ketenpremie)':'geen tekort op de ingevulde percelen'):'vul bij een perceel de saldi in'}.</p>
     <p style="margin:8px 0 2px"><b>Wat wint de terreinbeheerder?</b></p>${tot.winst.length?`<ul style="margin:0;padding-left:18px">${tot.winst.map(w=>`<li>${w}</li>`).join('')}</ul>`:'<p class="s" style="margin:0">Nog geen maatregelen die aansluiten op leefgebied, Natuurnetwerk of Natura 2000.</p>'}
-    <p class="s" style="margin:8px 0 0">Bronnen: natuurbeheerplannen 2026 en 2027 van Flevoland, Fryslân, Groningen, Overijssel, Gelderland, Utrecht, Noord-Holland, Zuid-Holland en Zeeland (doelsoorten: Flevoland), RVO eco-regeling (punten en waarde 2025), RVO eco-regeling 2027, PDOK (provinciegrenzen, NNN, Natura 2000). Drenthe, Noord-Brabant en Limburg hebben geen open kaart van het natuurbeheerplan.</p></div>`;
+    <p class="s" style="margin:8px 0 0">Bronnen: natuurbeheerplannen 2026 en 2027 van Flevoland, Fryslân, Groningen, Overijssel, Gelderland, Utrecht, Noord-Holland, Zuid-Holland, Zeeland, Limburg en Noord-Brabant (Drenthe is niet open) (doelsoorten: Flevoland), RVO eco-regeling (punten en waarde 2025), RVO eco-regeling 2027, PDOK (provinciegrenzen, NNN, Natura 2000). Drenthe, Noord-Brabant en Limburg hebben geen open kaart van het natuurbeheerplan.</p></div>`;
 }
 document.addEventListener('nnl-bedrijf',()=>{clearTimeout(teken.t);teken.t=setTimeout(teken,300)});
 // Wacht tot de kaartlagen hun sublagen kennen (nodig voor de ligging)

@@ -18,3 +18,13 @@ Extra in de cursusversie (`cursus/cursus.js`): reliëf uit AHN (DTM of DSM 0,5 m
 - Bron: `data/gebiedsprocessen-bron.json`, met per gebied programma, trekker, stand, doelen, geld en bronnen (pdf's en websites van rijk en provincies).
 - Kaart: `data/gebiedsprocessen.geojson`, gemaakt met `python3 tools/bouw_gebiedsprocessen.py <map>` uit PDOK-gemeentegrenzen, provinciegrenzen en Natura 2000 (EPSG:28992, zie het script).
 - Veel provincies hebben alleen een pdf-kaart; de begrenzing is dan benaderd en staat gestippeld op de kaart.
+
+## Natuurbeheerplan per provincie
+
+- 11 van de 12 provincies staan in de kaart "Natuurambitie provincie". Limburg gaat via de tussenserver (`/limburg`, geen CORS bij de bron).
+- Noord-Brabant heeft geen open kaartdienst: `data/nb-ambitie.geojson` en `data/nb-anlb.geojson` zijn vereenvoudigde kopieën van de downloads op atlas.brabant.nl (`python3 tools/bouw_brabant.py`), getekend door `brabant.js`.
+- Drenthe zet ook de downloads achter een inlog (december 2026) en ontbreekt dus.
+
+## Zones rond Natura 2000
+
+- `data/n2000-zones.geojson`: voorgestelde zones van 500 of 1000 m rond 120 gebieden uit de voorlopige kabinetslijst (juni 2026), gemaakt met `python3 tools/bouw_n2000_zones.py` (lijst in `tools/n2000_zones_lijst.txt`). Kaart en klik in `zones.js`.

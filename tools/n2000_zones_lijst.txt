@@ -1,0 +1,120 @@
+Groningen|Lieftinghsbroek|500
+Fryslân|Alde Feanen|500
+Fryslân|Bakkeveense Duinen|500
+Fryslân|Duinen Ameland|500
+Fryslân|Duinen Schiermonnikoog|500
+Fryslân|Duinen Terschelling|500
+Fryslân|Duinen Vlieland|500
+Fryslân|Groote Wielen|500
+Fryslân|Oudegaasterbrekken|500
+Fryslân|Rottige Meenthe|500
+Fryslân|Van Oordt|500
+Fryslân|Wijnjeterper Schar|500
+Drenthe|Bargerveen|500
+Drenthe|Drents-Friese Wold|1000
+Drenthe|Drentsche Aa|1000
+Drenthe|Drouwenerzand|500
+Drenthe|Dwingelderveld|1000
+Drenthe|Elperstroom|500
+Drenthe|Fochteloërveen|500
+Drenthe|Holtingerveld|500
+Drenthe|Mantingerbos|500
+Drenthe|Mantingerzand|500
+Drenthe|Norgerholt|500
+Drenthe|Witterveld|500
+Overijssel|Aamsveen|500
+Overijssel|Achter de Voort|500
+Overijssel|Bergvennen|500
+Overijssel|Boetelerveld|500
+Overijssel|Borkeld|500
+Overijssel|Buurserzand|500
+Overijssel|De Wieden|500
+Overijssel|Dinkelland|500
+Overijssel|Engbertsdijksvenen|500
+Overijssel|Landgoederen Oldenzaal|500
+Overijssel|Lemselermaten|500
+Overijssel|Lonnekermeer|500
+Overijssel|Olde Maten|500
+Overijssel|Sallandse Heuvelrug|500
+Overijssel|Springendal|1000
+Overijssel|Uiterwaarden Zwarte Water|500
+Overijssel|Vecht- en Beneden-Reggegebied|1000
+Overijssel|Weerribben|500
+Overijssel|Wierdense Veld|500
+Overijssel|Witte Veen|500
+Gelderland|Bekendelle|500
+Gelderland|De Bruuk|500
+Gelderland|Korenburgerveen|500
+Gelderland|Landgoederen Brummen|500
+Gelderland|Lingegebied|500
+Gelderland|Loevestein|500
+Gelderland|Rijntakken|500
+Gelderland|Stelkampsveld|500
+Gelderland|Veluwe|500
+Gelderland|Willinks Weust|500
+Gelderland|Wooldse Veen|500
+Utrecht|Binnenveld|500
+Utrecht|Botshol|500
+Utrecht|Kolland|500
+Utrecht|Uiterwaarden Lek|500
+Utrecht|Zouweboezem|500
+Noord-Holland|Duinen Den Helder|500
+Noord-Holland|Duinen en Lage Land Texel|500
+Noord-Holland|Eilandspolder|500
+Noord-Holland|Ilperveld|1000
+Noord-Holland|Kennemerland-Zuid|500
+Noord-Holland|Naardermeer|500
+Noord-Holland|Noordhollands Duinreservaat|500
+Noord-Holland|Oostelijke Vechtplassen|500
+Noord-Holland|Polder Westzaan|500
+Noord-Holland|Schoorlse Duinen|500
+Noord-Holland|Wormer- en Jisperveld|500
+Noord-Holland|Zwanenwater|500
+Zuid-Holland|Broekvelden|500
+Zuid-Holland|Coepelduynen|500
+Zuid-Holland|Duinen Goeree|500
+Zuid-Holland|Meijendel|500
+Zuid-Holland|Nieuwkoopse Plassen|1000
+Zuid-Holland|Solleveld|500
+Zuid-Holland|Voornes Duin|500
+Zeeland|Canisvliet|500
+Zeeland|Groote Gat|500
+Zeeland|Kop van Schouwen|500
+Zeeland|Manteling van Walcheren|500
+Zeeland|Vogelkreek|500
+Zeeland|Yerseke en Kapelse Moer|500
+Zeeland|Zwin|500
+Noord-Brabant|Biesbosch|500
+Noord-Brabant|Brabantse Wal|500
+Noord-Brabant|Deurnsche Peel|1000
+Noord-Brabant|Groote Peel|1000
+Noord-Brabant|Kampina|1000
+Noord-Brabant|Kempenland-West|1000
+Noord-Brabant|Langstraat|500
+Noord-Brabant|Leenderbos|1000
+Noord-Brabant|Loonse en Drunense Duinen|1000
+Noord-Brabant|Oeffelter Meent|500
+Noord-Brabant|Regte Heide|500
+Noord-Brabant|Strabrechtse Heide|500
+Noord-Brabant|Ulvenhoutse Bos|500
+Noord-Brabant|Vlijmens Ven|500
+Limburg|Bemelerberg|500
+Limburg|Boschhuizerbergen|500
+Limburg|Brunssummerheide|500
+Limburg|Bunder- en Elslo|500
+Limburg|Geleenbeekdal|500
+Limburg|Geuldal|500
+Limburg|Grensmaas|500
+Limburg|Kunderberg|500
+Limburg|Leudal|500
+Limburg|Maasduinen|1000
+Limburg|Meinweg|500
+Limburg|Noorbeemden|500
+Limburg|Roerdal|500
+Limburg|Sarsven|500
+Limburg|Savelsbos|500
+Limburg|Sint Jansberg|500
+Limburg|Sint Pietersberg|500
+Limburg|Swalmdal|500
+Limburg|Weerter- en Budelerbergen|1000
+Limburg|Zeldersche Driessen|500
