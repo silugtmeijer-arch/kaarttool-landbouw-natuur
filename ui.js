@@ -7,8 +7,8 @@ const box=$('layers');
 const mobiel=()=>matchMedia('(max-width:1000px)').matches;
 
 // ---------- Provincie op een punt (PDOK bestuurlijke gebieden) ----------
-const PROV=[['flv','Flevoland'],['fry','Fryslân'],['gro','Groningen'],['ov','Overijssel'],['gld','Gelderland'],['ut','Utrecht'],['nh','Noord-Holland'],['zh','Zuid-Holland'],['zl','Zeeland']];
-const NIET_OPEN={'Drenthe':'Drenthe deelt het natuurbeheerplan alleen in een eigen kaartviewer met inlog.','Noord-Brabant':'Noord-Brabant biedt het natuurbeheerplan alleen als download en in de eigen kaartviewer.','Limburg':'Limburg heeft geen open kaartdienst voor het natuurbeheerplan die deze tool kan lezen.'};
+const PROV=[['flv','Flevoland'],['fry','Fryslân'],['gro','Groningen'],['ov','Overijssel'],['gld','Gelderland'],['ut','Utrecht'],['nh','Noord-Holland'],['zh','Zuid-Holland'],['zl','Zeeland'],['lb','Limburg'],['nb','Noord-Brabant']];
+const NIET_OPEN={'Drenthe':'Drenthe deelt het natuurbeheerplan alleen in een eigen kaartviewer met inlog, ook de downloads (gecontroleerd december 2026).'};
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace('friesland','fryslan');
 const provId=naam=>(PROV.find(([,n])=>norm(n)===norm(naam))||[])[0]||null;
 const pcache={};
@@ -49,8 +49,14 @@ async function pas(){
   const cur=huidig();
   PROV.forEach(([id])=>{const cb=$('c-'+id);if(!cb) return;const wil=cbP.checked&&id===cur;if(cb.checked!==wil){cb.checked=wil;cb.dispatchEvent(new Event('change'))}});
   const naam=cur?PROV.find(p=>p[0]===cur)[1]:autoNaam;
-  if(!cur){selS.innerHTML='';stP.textContent=naam?(NIET_OPEN[naam]||naam+': geen kaart van het natuurbeheerplan beschikbaar.')+' Zoek op de website van de provincie of voeg een WMS-link toe onder Eigen materiaal.':'Provincie bepalen...';schrijf();return}
+  if(!cur){KT.nb?.toon(false);delete selS.dataset.nb;selS.innerHTML='';stP.textContent=naam?(NIET_OPEN[naam]||naam+': geen kaart van het natuurbeheerplan beschikbaar.')+' Zoek op de website van de provincie of voeg een WMS-link toe onder Eigen materiaal.':'Provincie bepalen...';schrijf();return}
   stP.textContent='Provincie '+naam+(selP.value==='auto'?' (automatisch)':'');
+  // Noord-Brabant: geen kaartdienst, kaarten uit de download (brabant.js)
+  if(cur==='nb'){
+    if(selS.dataset.nb!=='1'){selS.innerHTML=Object.entries(KT.nb.BRON).map(([k,b])=>`<option value="${k}">${esc(b.titel)}</option>`).join('');selS.dataset.nb='1';if(HASH.lagen?.get('nb')) selS.value=HASH.lagen.get('nb')}
+    stP.textContent+='. Uit de download van de provincie (ontwerp natuurbeheerplan 2027, april 2026).';
+    KT.nb.zetOp(opP.value);KT.nb.toon(cbP.checked,selS.value).catch(()=>{stP.textContent='Kaart van Noord-Brabant kon niet worden geladen.'});schrijf();return}
+  delete selS.dataset.nb;KT.nb?.toon(false);
   const d=laag(cur);
   try{await d.klaar}catch(e){stP.textContent='Kaart van '+naam+' nu niet bereikbaar.';return}
   if(huidig()!==cur) return;
@@ -61,8 +67,8 @@ async function pas(){
 }
 cbP.onchange=()=>{kaart.classList.toggle('on',cbP.checked);pas()};
 selP.onchange=pas;
-selS.onchange=()=>{const cur=huidig();if(cur) zetSub(cur,+selS.value);schrijf()};
-opP.oninput=()=>{const cur=huidig(),o=cur&&$('o-'+cur);if(o){o.value=opP.value;o.dispatchEvent(new Event('input'))}};
+selS.onchange=()=>{const cur=huidig();if(cur==='nb'){KT.nb.toon(cbP.checked,selS.value);schrijf();return}if(cur) zetSub(cur,+selS.value);schrijf()};
+opP.oninput=()=>{const cur=huidig();if(cur==='nb') KT.nb.zetOp(opP.value);const o=cur&&$('o-'+cur);if(o){o.value=opP.value;o.dispatchEvent(new Event('input'))}};
 let tAuto=null;
 const bepaal=()=>{clearTimeout(tAuto);tAuto=setTimeout(async()=>{const p=await KT.provincie(map.getCenter());if(p.naam&&(p.id!==autoId||p.naam!==autoNaam)){autoId=p.id;autoNaam=p.naam;if(selP.value==='auto') pas()}else if(!autoNaam&&!p.naam) stP.textContent=''},400)};
 map.on('moveend',bepaal);bepaal();
@@ -89,9 +95,11 @@ function schrijf(){
   if(!klaar||$('tabs')?.querySelector('[data-t="visie"].on')) return;
   const c=map.getCenter(),l=[];
   LAYERS.forEach(d=>{if(d.wms&&map.hasLayer(d.wms)&&!/^x\d/.test(d.id)) l.push(d.id+'~'+encodeURIComponent(d.cur.name))});
-  if(cbP.checked&&!PROV.some(([id])=>laag(id)?.wms&&map.hasLayer(laag(id).wms))) l.push('prov');
+  if(KT.nb?.actief()) l.push('nb~'+KT.nb.actief());
+  else if(cbP.checked&&!PROV.some(([id])=>laag(id)?.wms&&map.hasLayer(laag(id).wms))) l.push('prov');
   if($('c-topo')?.checked) l.push('topo~'+$('s-topo').value);
   if($('kg-aan')?.checked) l.push('kgras');
+  if(KT.zonesAan?.()) l.push('zones');
   try{history.replaceState(null,'',`#${c.lat.toFixed(5)},${c.lng.toFixed(5)},${map.getZoom()}&lagen=${l.join(',')}`)}catch(e){}
 }
 KT.schrijfHash=schrijf;

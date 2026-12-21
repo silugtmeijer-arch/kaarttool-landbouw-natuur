@@ -179,6 +179,7 @@ const LAYERS=[
  {id:'ut',verborgen:true,name:'Provincie Utrecht: natuurbeheerplan en ANLb',grp:'Beleid en visie',url:'https://services.geodata-utrecht.nl/geoserver/n01_2_2_natuur_natuurbeheerplan/wms',op:.6,match:/^Natuurbeheerplan_202[67]/i,skip:/Wijziging/i,pref:'Natuurbeheerplan_2027_-_Zoekgebied_Agrarisch',uitleg:U+'Utrecht toont ook de gebieden waar ANLb is opengesteld en een risicokaart plas-dras. Natuurbeheerplan 2026 en ontwerp 2027, alleen voor Utrecht.'},
  {id:'nh',verborgen:true,name:'Provincie Noord-Holland: natuurbeheerplan en ANLb',grp:'Beleid en visie',url:'https://geoservices.noord-holland.nl/ags/services/oi_op/oi_natuurbeheerplan/MapServer/WMSServer',op:.6,only:['89','92','91','87','85','83','94','95','80','7','8','9'],pref:'89',titels:{'80':'Ambitiekaart (beheertype) 2027','83':'Zoekgebied klimaat K01.01 (2027)','85':'Zoekgebied water W01.01 (2027)','87':'Leefgebied dooradering A15 (2027)','89':'Leefgebied open akkerland A12 (2027)','91':'Weidevogelland met riet A11.02 (2027)','92':'Weidevogelgrasland open landschap A11.01 (2027)','94':'Beheertypenkaart natuurtypen N (2027)','95':'Beheertypenkaart landschapstypen L (2027)','7':'Openstelling ANLb 2027: akker- en struweelvogels','8':'Openstelling ANLb 2027: rond stikstofgevoelige Natura 2000','9':'Openstelling ANLb 2027: gruttogebieden'},uitleg:U+'Noord-Holland geeft per leefgebied een aparte kaart en aparte openstellingskaarten voor ANLb 2027. Alleen voor Noord-Holland.'},
  {id:'zh',verborgen:true,name:'Provincie Zuid-Holland: natuurbeheerplan',grp:'Beleid en visie',url:'https://geodata.zuid-holland.nl/geoserver/landelijk_gebied/wms',op:.6,match:/^NBP_202[67]_/i,pref:'NBP_2027_AGRARISCH_ZOEKGEBIED',uitleg:U+'Natuurbeheerplan 2026 en 2027, alleen voor Zuid-Holland.'},
+ {id:'lb',verborgen:true,name:'Provincie Limburg: natuurbeheerplan en ANLb',grp:'Beleid en visie',url:'https://nnl-proxy.silugtmeijer.workers.dev/limburg',op:.6,only:['NATUUR:NAJAAR2027_BEHEERGEB_AMBITIE_V_STREEFBEHEERTYPE','NATUUR:NAJAAR2027_BEHEERGEBIED_V','NATUUR:NAJAAR2027_ZOEKGEB_AGRARISCH_V','NATUUR:NAJAAR2027_ZOEKGEB_WATER_V','NATUUR:NAJAAR2027_ZOEKGEB_KLIMAAT_V','NATUUR:NAJAAR2026_BEHEERGEB_AMBIT_V_streefbeheertype','NATUUR:NAJAAR2026_BEHEERGEB_V','NATUUR:NAJAAR2026_ZOEKGEB_AGRAR_V'],pref:'NATUUR:NAJAAR2027_ZOEKGEB_AGRARISCH_V',titels:{'NATUUR:NAJAAR2027_BEHEERGEB_AMBITIE_V_STREEFBEHEERTYPE':'2027 Ambitiekaart (streefbeheertype)','NATUUR:NAJAAR2027_BEHEERGEBIED_V':'2027 Beheertypenkaart','NATUUR:NAJAAR2027_ZOEKGEB_AGRARISCH_V':'2027 Zoekgebied agrarisch (ANLb)','NATUUR:NAJAAR2027_ZOEKGEB_WATER_V':'2027 Zoekgebied water','NATUUR:NAJAAR2027_ZOEKGEB_KLIMAAT_V':'2027 Zoekgebied klimaat','NATUUR:NAJAAR2026_BEHEERGEB_AMBIT_V_streefbeheertype':'2026 Ambitiekaart (streefbeheertype)','NATUUR:NAJAAR2026_BEHEERGEB_V':'2026 Beheertypenkaart','NATUUR:NAJAAR2026_ZOEKGEB_AGRAR_V':'2026 Zoekgebied agrarisch (ANLb)'},uitleg:U+'Limburg deelt zijn kaarten zonder CORS; de tool haalt ze via de eigen tussenserver op. Alleen voor Limburg.'},
  {id:'zl',verborgen:true,name:'Provincie Zeeland: natuurbeheerplan en ANLb',grp:'Beleid en visie',url:'https://opengeodata.zeeland.nl/geoserver/natuur/wms',op:.6,only:['ext_nat_nbp','ext_nat_nbpont027','ext_nat_agz','ext_nat_nbpagzont027','ext_nat_nbpzkgebwtr027','ext_nat_nbpzkgebkli027'],pref:'ext_nat_agz',titels:{ext_nat_nbp:'Natuurbeheerplan (beheertypen en ambitie), vigerend',ext_nat_nbpont027:'Natuurbeheerplan ontwerp 2027',ext_nat_agz:'Agrarische zoekgebieden (ANLb), vigerend',ext_nat_nbpagzont027:'Agrarische zoekgebieden ontwerp 2027',ext_nat_nbpzkgebwtr027:'Zoekgebied water 2027',ext_nat_nbpzkgebkli027:'Zoekgebied klimaat 2027'},uitleg:U+'Alleen voor Zeeland.'},
  {id:'dw',groep:'beleid',name:'Drinkwaterbescherming (RIVM)',grp:'Water',url:'https://data.rivm.nl/geo/ank/wms',op:.5,only:['rivm_r79_rg_grondwaterbeschermingsgebiedendrinkwater','rivm_r82_rg_waterwingebiedendrinkwater','rivm_r78_rg_boringsvrijezonesdrinkwater']}
 ];
@@ -248,6 +249,7 @@ function renderLegend(){
   const box=document.getElementById('legenda');
   const act=LAYERS.filter(d=>d.wms&&map.hasLayer(d.wms));
   box.innerHTML=(window.KT?.topoLegend?.()||'')+(act.length?act.map(d=>`<div class="lg"><h3>${esc(d.name)}</h3>${d.subs.length>1?`<p class="sub">${esc(subName(d))}</p>`:''}${INFO[d.cur.name]?`<p>${esc(INFO[d.cur.name][1])}</p>`:(d.uitleg?`<p>${esc(d.uitleg)}</p>`:'')}<img alt="" src="${esc(legUrl(d))}" onerror="this.remove()"></div>`).join(''):(window.KT?.topoLegend?.()?'':'<p class="s">Zet een kaartlaag aan om de legenda en uitleg te zien.</p>'));
+  window.KT?.nb?.legenda?.();
 }
 function addLayer(d){
   const el=document.createElement('div');el.className='lay';
@@ -393,13 +395,15 @@ window.KT=Object.assign(window.KT||{},{LAYERS,INFO,DUID,KANS,map,esc,legUrl,rend
 <script src="lib/proj4.js"></script>
 <script src="extra.js?v=8"></script><script src="visie.js?v=3"></script>
 <script src="bedrijf.js?v=2"></script>
-<script src="sim.js?v=5"></script>
+<script src="sim.js?v=6"></script>
 <script src="analyse.js?v=9"></script>
 <script src="schippers.js?v=3"></script>
 <script src="waarnemingen.js?v=1"></script>
 <script src="renderend.js?v=2"></script>
-<script src="ui.js?v=2"></script>
+<script src="brabant.js?v=1"></script>
+<script src="ui.js?v=3"></script>
 <script src="gebiedsprocessen.js?v=1"></script>
+<script src="zones.js?v=1"></script>
 <script src="omgevingsplan.js?v=2"></script>
 </body>
 </html>
