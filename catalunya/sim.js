@@ -56,12 +56,14 @@ const BEHEER=[
   {id:'natuur',groep:'Bos en natuur',naam:'Natuurbeheer zonder productie',
    noot:'Geen vaste vergoeding. Mogelijk via afspraken met de beheerder van het natuurgebied, LIFE-projecten of een custòdia-overeenkomst (natuurbeheercontract met een stichting).'},
 ];
+[ECO,AGRO].forEach(o=>Object.values(o).forEach(x=>x.naam=T(x.naam)));
+BEHEER.forEach(b=>{b.naam=T(b.naam);if(b.groep)b.groep=T(b.groep);if(b.noot)b.noot=T(b.noot)});
 const B=id=>BEHEER.find(b=>b.id===id)||BEHEER[0];
 let plan={weide:'med',plu:false,p:{},ras:'',ubm:''};
 try{const s=JSON.parse(localStorage.getItem(PLAN)||'null');if(s&&s.p) plan=Object.assign(plan,s)}catch(e){}
 const bewaar=()=>{try{localStorage.setItem(PLAN,JSON.stringify(plan))}catch(e){}};
-const fmt=(x,n=0)=>(+x||0).toLocaleString('nl-NL',{minimumFractionDigits:n,maximumFractionDigits:n});
-const eur=x=>'\u20ac '+fmt(Math.round(x));
+const fmt=(x,n=0)=>(+x||0).toLocaleString(KT.LOC,{minimumFractionDigits:n,maximumFractionDigits:n});
+const eur=x=>{const n=fmt(Math.round(x)),t=GAC_I18N.taal;return t==='nl'?'\u20ac '+n:t==='en'?'\u20ac'+n:n+' \u20ac'};
 // Autochtone rassen (euro per UBM per jaar; PEPAC Catalonië)
 const RAS={albera:['Vaca de l\'Albera',400],pallaresa:['Vaca Pallaresa',400],ase:['Ase Català (ezel)',400],bruna:['Vaca Bruna dels Pirineus',81],ander:['Ander autochtoon ras (81 tot 400)',150]};
 
@@ -112,34 +114,35 @@ function toets(b,lig){
   const t=[];if(!b.id) return t;
   const u=lig.uso,un=u?(USO[u]||u)+' ('+u+')':'';
   if(b.uso){
-    if(!u) t.push(['n','Gebruik',"Het SIGPAC-gebruik van dit perceel is niet bekend (ingetekend). Klik het perceel aan in SIGPAC om te toetsen."]);
-    else if(b.uso.includes(u)) t.push(['g','Gebruik',`Past bij het SIGPAC-gebruik ${un}${lig.usoBron==='kaart'?' (afgeleid uit de landgebruikkaart)':''}.`]);
-    else t.push(['r','Gebruik',`Het SIGPAC-gebruik is ${un}. Deze maatregel is bedoeld voor ${b.uso.slice(0,6).map(x=>USO[x]||x).join(', ').toLowerCase()}. Het gebruik in SIGPAC laten wijzigen kan, maar vraagt een aanvraag.`]);
+    if(!u) t.push(['n',T('Gebruik'),T('Het SIGPAC-gebruik van dit perceel is niet bekend (ingetekend). Klik het perceel aan in SIGPAC om te toetsen.')]);
+    else if(b.uso.includes(u)) t.push(['g',T('Gebruik'),T('Past bij het SIGPAC-gebruik {0}.',un+(lig.usoBron==='kaart'?' '+T('(afgeleid uit de landgebruikkaart)'):''))]);
+    else t.push(['r',T('Gebruik'),T('Het SIGPAC-gebruik is {0}. Deze maatregel is bedoeld voor {1}. Het gebruik in SIGPAC laten wijzigen kan, maar vraagt een aanvraag.',un,b.uso.slice(0,6).map(x=>USO[x]||x).join(', ').toLowerCase())]);
   }
   const e=ecoVan(b,lig);
-  if(e) t.push(['g','Eco-regeling (PEPAC)',`Telt als "${ECO[e].naam}": ${eur(ECO[e].t1)}/ha tot ${ECO[e].drempel<1e8?ECO[e].drempel+' ha per bedrijf, daarboven '+eur(ECO[e].t2)+'/ha':'elke ha'} (bedragen 2025).`]);
-  else if(b.eco==='pastBos') t.push(['o','Eco-regeling (PEPAC)','Bos en struweel (FO, MT) tellen niet mee voor de eco-regeling begrazing; struweelweide en weide met bomen (PR, PA) wel.']);
+  if(e) t.push(['g',T('Eco-regeling (PEPAC)'),T('Telt als "{0}": {1}/ha tot {2} (bedragen 2025).',ECO[e].naam,eur(ECO[e].t1),ECO[e].drempel<1e8?T('{0} ha per bedrijf, daarboven {1}/ha',ECO[e].drempel,eur(ECO[e].t2)):T('elke ha'))]);
+  else if(b.eco==='pastBos') t.push(['o',T('Eco-regeling (PEPAC)'),T('Bos en struweel (FO, MT) tellen niet mee voor de eco-regeling begrazing; struweelweide en weide met bomen (PR, PA) wel.')]);
   const a=agroVan(b,lig);
-  if(a) t.push([AGRO[a].schatting?'o':'g','Steun Generalitat',`${AGRO[a].naam}: ${AGRO[a].schatting?'ca. ':''}${eur(AGRO[a].eur)}/ha per jaar${AGRO[a].schatting?' (schatting, geen vast tarief)':''}.`]);
-  else if(b.agro==='bio') t.push(['n','Steun Generalitat','Bedrag biologisch hangt af van teelt en fase; zie de DUN-oproep.']);
-  if(b.n2kNodig&&lig.n2k===false) t.push(['r','ZEPA','Buiten Natura 2000: de vogelmaatregel geldt alleen in de afgebakende ZEPA-gebieden.']);
-  if(b.id==='cobertes'&&lig.helling==null) t.push(['n','Helling','Helling onbekend: de tool rekent met het tarief voor vlakke percelen.']);
+  if(a) t.push([AGRO[a].schatting?'o':'g',T('Steun Generalitat'),T(AGRO[a].schatting?'{0}: ca. {1}/ha per jaar (schatting, geen vast tarief).':'{0}: {1}/ha per jaar.',AGRO[a].naam,eur(AGRO[a].eur))]);
+  else if(b.agro==='bio') t.push(['n',T('Steun Generalitat'),T('Bedrag biologisch hangt af van teelt en fase; zie de DUN-oproep.')]);
+  if(b.n2kNodig&&lig.n2k===false) t.push(['r','ZEPA',T('Buiten Natura 2000: de vogelmaatregel geldt alleen in de afgebakende ZEPA-gebieden.')]);
+  if(b.id==='cobertes'&&lig.helling==null) t.push(['n',T('Helling'),T('Helling onbekend: de tool rekent met het tarief voor vlakke percelen.')]);
   if(lig.n2k){
     const nm=lig.codes.map(c=>(window.GAC_N2K?.N2K[c]?.naam||'')+' '+c).join(', ').trim();
     const goed=b.brand||['hooiland','braak','vogelgraan','natuur'].includes(b.id);
-    t.push([goed?'g':'o','Natura 2000',`Ligt in Natura 2000${nm?' ('+nm+')':''}. ${goed?'Extensieve begrazing, maaien en open mozaïek passen bij de doelen (open habitats, roofvogels en aaseters).':'Gebruik moet passen bij de instandhoudingsdoelen; grote ingrepen vragen een beoordeling.'}`]);
-  } else if(lig.pein) t.push(['o','PEIN','Ligt in een Catalaans beschermd gebied (PEIN): eigen regels voor bouwen en landgebruik.']);
-  if(b.id==='mozaiek'&&(lig.n2k||lig.pein||lig.bb)) t.push(['o','Vergunning','Struweel of bos kappen in een beschermd gebied of beheerd bos vraagt overleg met de Generalitat (Agents Rurals, beheerder).']);
-  if(b.noot) t.push(['i','Let op',b.noot]);
+    t.push([goed?'g':'o','Natura 2000',T('Ligt in Natura 2000')+(nm?' ('+nm+')':'')+'. '+T(goed?'Extensieve begrazing, maaien en open mozaïek passen bij de doelen (open habitats, roofvogels en aaseters).':'Gebruik moet passen bij de instandhoudingsdoelen; grote ingrepen vragen een beoordeling.')]);
+  } else if(lig.pein) t.push(['o','PEIN',T('Ligt in een Catalaans beschermd gebied (PEIN): eigen regels voor bouwen en landgebruik.')]);
+  if(b.id==='mozaiek'&&(lig.n2k||lig.pein||lig.bb)) t.push(['o',T('Vergunning'),T('Struweel of bos kappen in een beschermd gebied of beheerd bos vraagt overleg met de Generalitat (Agents Rurals, beheerder).')]);
+  if(b.noot) t.push(['i',T('Let op'),b.noot]);
   return t;
 }
 const kleur=t=>{const k=t.filter(x=>x[0]!=='i').map(x=>x[0]);return k.includes('r')?'r':k.includes('o')?'o':k.includes('n')?'n':k.length?'g':''};
 const KLEUR={g:['#2f8a3a','Past'],o:['#d08a00','Kan, met voorwaarden'],r:['#b3261e','Niet via deze route'],n:['#888','Onbekend'],i:['#5b6168','Let op']};
+Object.values(KLEUR).forEach(k=>k[1]=T(k[1]));
 const stip=k=>k?`<span title="${KLEUR[k][1]}" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${KLEUR[k][0]};margin-right:6px;flex:none"></span>`:'';
 
-ui.innerHTML=`<p class="s">Kies per perceel een maatregel. De tool toetst het aan het SIGPAC-gebruik, de Spaanse eco-regelingen (PEPAC), de steun van de Generalitat, Natura 2000 en PEIN, en rekent de premies en het inkomensgat uit. Indicatief: check de jaarlijkse DUN-oproep of vraag een adviesbureau (oficina comarcal).</p>
-<div class="rij" style="flex-wrap:wrap"><label class="s" style="margin:0">Type weide <select id="sweide"><option value="med">Mediterraan (standaard)</option><option value="hum">Vochtig (Pyreneeën, noordzijde)</option></select></label>
-<label class="s" style="margin:0"><input type="checkbox" id="splu"> Meerjarig (+25 euro/ha)</label></div>
+ui.innerHTML=`<p class="s">${T('Kies per perceel een maatregel. De tool toetst het aan het SIGPAC-gebruik, de Spaanse eco-regelingen (PEPAC), de steun van de Generalitat, Natura 2000 en PEIN, en rekent de premies en het inkomensgat uit. Indicatief: check de jaarlijkse DUN-oproep of vraag een adviesbureau (oficina comarcal).')}</p>
+<div class="rij" style="flex-wrap:wrap"><label class="s" style="margin:0">${T('Type weide')} <select id="sweide"><option value="med">${T('Mediterraan (standaard)')}</option><option value="hum">${T('Vochtig (Pyreneeën, noordzijde)')}</option></select></label>
+<label class="s" style="margin:0"><input type="checkbox" id="splu"> ${T('Meerjarig (+25 euro/ha)')}</label></div>
 <div id="slijst" style="margin-top:8px"></div><div id="sras"></div><div id="stotaal"></div>`;
 const $=id=>document.getElementById(id);
 $('sweide').value=plan.weide;$('splu').checked=!!plan.plu;
@@ -147,11 +150,11 @@ $('sweide').onchange=e=>{plan.weide=e.target.value;bewaar();teken()};
 $('splu').onchange=e=>{plan.plu=e.target.checked;bewaar();teken()};
 const opties=sel=>{let g='',h='';BEHEER.forEach(b=>{if(b.groep&&b.groep!==g){h+=(g?'</optgroup>':'')+`<optgroup label="${esc(b.groep)}">`;g=b.groep}h+=`<option value="${b.id}"${b.id===sel?' selected':''}>${esc(b.naam)}</option>`});return h+'</optgroup>'};
 const veld=(i,k,lbl,val)=>`<label style="display:flex;justify-content:space-between;gap:6px;align-items:center;margin:3px 0">${lbl}<input type="number" data-i="${i}" data-k="${k}" value="${val??''}" step="10" style="width:90px;font-size:13px;padding:2px 4px"></label>`;
-const pnaam=(p,i)=>p.naam||(p.uso?(USO[p.uso]||p.uso):'')||'Perceel '+(i+1);
+const pnaam=(p,i)=>p.naam||(p.uso?(USO[p.uso]||p.uso):'')||T('Perceel')+' '+(i+1);
 let open=new Set();
 async function teken(){
   const per=KT.bedrijf.data.percelen;
-  if(!per.length){$('slijst').innerHTML='<p class="s">Zet eerst percelen in "Mijn bedrijf".</p>';$('stotaal').innerHTML='';$('sras').innerHTML='';return}
+  if(!per.length){$('slijst').innerHTML='<p class="s">'+T('Zet eerst percelen in "Mijn bedrijf".')+'</p>';$('stotaal').innerHTML='';$('sras').innerHTML='';return}
   const ligs=await Promise.all(per.map(p=>plan.p[p.id]?.b?ligging(p):Promise.resolve(null)));
   const tot={ha:0,mha:0,ecoHa:{},agro:0,gat:0,gatBekend:false,winst:[],brandHa:0,n2kHa:0,koolHa:0,regels:[]};
   const html=per.map((p,i)=>{
@@ -165,27 +168,27 @@ async function teken(){
       const usoOk=!b.uso||!lig.uso||b.uso.includes(lig.uso);
       const e=usoOk?ecoVan(b,lig):null,a=usoOk?agroVan(b,lig):null;
       const r=[];
-      if(e){tot.ecoHa[e]=(tot.ecoHa[e]||0)+ha;const v=ECO[e].t1+(plan.plu&&ECO[e].plu?ECO[e].plu:0);perHa+=v;r.push(`eco-regeling ${eur(v*ha)}`)}
-      if(a&&!(b.n2kNodig&&lig.n2k===false)){tot.agro+=AGRO[a].eur*ha;perHa+=AGRO[a].eur;r.push(`Generalitat ${AGRO[a].schatting?'ca. ':''}${eur(AGRO[a].eur*ha)}`)}
-      if(r.length) geld=`<p style="margin:6px 0 2px"><b>Premies per jaar</b> (${fmt(ha,2)} ha): ${r.join(' + ')}</p>`;
-      else if(usoOk) geld='<p class="s" style="margin:6px 0 2px">Geen vaste premie per ha voor deze maatregel (zie Let op).</p>';
+      if(e){tot.ecoHa[e]=(tot.ecoHa[e]||0)+ha;const v=ECO[e].t1+(plan.plu&&ECO[e].plu?ECO[e].plu:0);perHa+=v;r.push(T('eco-regeling')+' '+eur(v*ha))}
+      if(a&&!(b.n2kNodig&&lig.n2k===false)){tot.agro+=AGRO[a].eur*ha;perHa+=AGRO[a].eur;r.push('Generalitat '+(AGRO[a].schatting?T('ca.')+' ':'')+eur(AGRO[a].eur*ha))}
+      if(r.length) geld=`<p style="margin:6px 0 2px"><b>${T('Premies per jaar')}</b> (${fmt(ha,2)} ha): ${r.join(' + ')}</p>`;
+      else if(usoOk) geld='<p class="s" style="margin:6px 0 2px">'+T('Geen vaste premie per ha voor deze maatregel (zie Let op).')+'</p>';
       const d=(+s.nu||0)-(+s.nieuw||0)-perHa-(+s.ander||0),bekend=s.nu!==undefined&&s.nu!==''&&s.nieuw!==undefined&&s.nieuw!=='';
       if(bekend){tot.gat+=d*ha;tot.gatBekend=true}
-      geld+=`<details data-id="${esc(p.id)}" class="sgat" style="margin-top:6px"${open.has(p.id)?' open':''}><summary style="cursor:pointer"><b>Inkomensgat</b>${bekend?`: ${d>0?eur(d*ha)+' tekort':'geen tekort'} per jaar`:' (vul saldi in)'}</summary>
-        ${veld(i,'nu','Saldo huidig gebruik (\u20ac/ha)',s.nu)}${veld(i,'nieuw','Saldo met nieuw beheer (\u20ac/ha)',s.nieuw)}${veld(i,'ander','Andere vergoeding (\u20ac/ha, bv. project, koolstof)',s.ander)}
-        <p class="s" style="margin:4px 0 0">Tekort = (saldo nu \u2212 saldo nieuw \u2212 premies ${eur(perHa)}/ha \u2212 andere vergoeding) \u00d7 ${fmt(ha,2)} ha. Saldi per teelt: resultaten van de Xarxa Comptable Agrària de Catalunya (DACC) of de RECAN van het ministerie.</p></details>`;
+      geld+=`<details data-id="${esc(p.id)}" class="sgat" style="margin-top:6px"${open.has(p.id)?' open':''}><summary style="cursor:pointer"><b>${T('Inkomensgat')}</b>${bekend?': '+(d>0?T('{0} tekort per jaar',eur(d*ha)):T('geen tekort per jaar')):' '+T('(vul saldi in)')}</summary>
+        ${veld(i,'nu',T('Saldo huidig gebruik (\u20ac/ha)'),s.nu)}${veld(i,'nieuw',T('Saldo met nieuw beheer (\u20ac/ha)'),s.nieuw)}${veld(i,'ander',T('Andere vergoeding (\u20ac/ha, bv. project, koolstof)'),s.ander)}
+        <p class="s" style="margin:4px 0 0">${T('Tekort = (saldo nu \u2212 saldo nieuw \u2212 premies {0}/ha \u2212 andere vergoeding) \u00d7 {1} ha. Saldi per teelt: resultaten van de Xarxa Comptable Agrària de Catalunya (DACC) of de RECAN van het ministerie.',eur(perHa),fmt(ha,2))}</p></details>`;
       const w=[];
-      if(b.brand){tot.brandHa+=ha;w.push('minder brandstof en een open mozaïek (brandpreventie)')}
-      if(lig.n2k){tot.n2kHa+=ha;w.push('draagt bij aan Natura 2000-doelen'+(lig.codes.length?' ('+lig.codes.join(', ')+')':''))}
-      if(b.kool){tot.koolHa+=ha;w.push(b.kool==='opbouw'?'koolstofopbouw in bos':'koolstof blijft beter behouden doordat het risico op brand daalt')}
-      if(['hooiland','braak','vogelgraan'].includes(b.id)) w.push('bloemen, insecten en akkervogels');
+      if(b.brand){tot.brandHa+=ha;w.push(T('minder brandstof en een open mozaïek (brandpreventie)'))}
+      if(lig.n2k){tot.n2kHa+=ha;w.push(T('draagt bij aan Natura 2000-doelen')+(lig.codes.length?' ('+lig.codes.join(', ')+')':''))}
+      if(b.kool){tot.koolHa+=ha;w.push(T(b.kool==='opbouw'?'koolstofopbouw in bos':'koolstof blijft beter behouden doordat het risico op brand daalt'))}
+      if(['hooiland','braak','vogelgraan'].includes(b.id)) w.push(T('bloemen, insecten en akkervogels'));
       if(w.length) tot.winst.push(`${esc(pnaam(p,i))}: ${esc(w.join('; '))}`);
     }
     const kop=`${stip(k)}<b style="flex:1">${esc(pnaam(p,i))}</b><span class="s" style="margin:0">${fmt(p.ha,2)} ha</span>`;
     return `<div class="lay" style="font-size:13px"><div style="display:flex;align-items:center;gap:4px">${kop}</div>
       <select data-i="${i}" class="sbeh" style="width:100%;margin-top:4px;font-size:13px">${opties(b.id)}</select>
-      ${b.id?`<label style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:4px">Oppervlakte maatregel (ha)<input type="number" data-i="${i}" data-k="ha" value="${(+ha).toFixed(2)}" min="0" max="${p.ha}" step="0.01" style="width:90px;font-size:13px;padding:2px 4px"></label>`:''}
-      ${b.id&&!lig?'<p class="s" style="margin:4px 0 0">Ligging opvragen...</p>':''}
+      ${b.id?`<label style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:4px">${T('Oppervlakte maatregel (ha)')}<input type="number" data-i="${i}" data-k="ha" value="${(+ha).toFixed(2)}" min="0" max="${p.ha}" step="0.01" style="width:90px;font-size:13px;padding:2px 4px"></label>`:''}
+      ${b.id&&!lig?'<p class="s" style="margin:4px 0 0">'+T('Ligging opvragen...')+'</p>':''}
       ${t.length?`<ul style="list-style:none;padding:0;margin:6px 0 0">${t.map(([c,n,x])=>`<li style="display:flex;gap:2px;margin-bottom:4px">${stip(c)}<span><b>${esc(n)}.</b> ${esc(x)}</span></li>`).join('')}</ul>`:''}
       ${geld}</div>`;
   }).join('');
@@ -194,25 +197,25 @@ async function teken(){
   $('slijst').querySelectorAll('input[data-k]').forEach(el=>el.onchange=()=>{const p=per[+el.dataset.i];plan.p[p.id]={...(plan.p[p.id]||{}),[el.dataset.k]:el.value};bewaar();teken()});
   $('slijst').querySelectorAll('details.sgat').forEach(el=>el.ontoggle=()=>{el.open?open.add(el.dataset.id):open.delete(el.dataset.id)});
   // Autochtone rassen (per dier, niet per ha)
-  $('sras').innerHTML=`<div class="lay" style="font-size:13px"><b>Autochtoon ras in de kudde?</b>
-    <div class="rij" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px"><select id="sras1" style="font-size:13px"><option value="">Geen</option>${Object.entries(RAS).map(([k,[n,v]])=>`<option value="${k}"${plan.ras===k?' selected':''}>${esc(n)} (${eur(v)}/UBM)</option>`).join('')}</select>
-    <label>UBM <input type="number" id="subm" value="${esc(plan.ubm||'')}" min="0" step="1" style="width:70px;font-size:13px;padding:2px 4px"></label></div>
-    <p class="s" style="margin:4px 0 0">Steun voor bedreigde rassen die weiden en in het stamboek staan. De Vaca de l'Albera is het runderras van de Albera, naast de Muga-vallei. UBM = grootvee-eenheid.</p></div>`;
+  $('sras').innerHTML=`<div class="lay" style="font-size:13px"><b>${T('Autochtoon ras in de kudde?')}</b>
+    <div class="rij" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px"><select id="sras1" style="font-size:13px"><option value="">${T('Geen')}</option>${Object.entries(RAS).map(([k,[n,v]])=>`<option value="${k}"${plan.ras===k?' selected':''}>${esc(T(n))} (${eur(v)}/${T('UBM')})</option>`).join('')}</select>
+    <label>${T('UBM')} <input type="number" id="subm" value="${esc(plan.ubm||'')}" min="0" step="1" style="width:70px;font-size:13px;padding:2px 4px"></label></div>
+    <p class="s" style="margin:4px 0 0">${T("Steun voor bedreigde rassen die weiden en in het stamboek staan. De Vaca de l'Albera is het runderras van de Albera, naast de Muga-vallei. UBM = grootvee-eenheid.")}</p></div>`;
   $('sras1').onchange=e=>{plan.ras=e.target.value;bewaar();teken()};$('subm').onchange=e=>{plan.ubm=e.target.value;bewaar();teken()};
   const ras=plan.ras&&+plan.ubm>0?RAS[plan.ras][1]*+plan.ubm:0;
   // Totaal: eco-regeling degressief per praktijk
   let eco=0;const ecoR=[];
   for(const [k,h] of Object.entries(tot.ecoHa)){const E=ECO[k],plu=plan.plu&&E.plu?E.plu:0,v=Math.min(h,E.drempel)*(E.t1+plu)+Math.max(0,h-E.drempel)*(E.t2+plu);eco+=v;ecoR.push(`${E.naam}: ${fmt(h,2)} ha, ${eur(v)}`)}
   const som=eco+tot.agro+ras;
-  $('stotaal').innerHTML=`<div class="lg" style="border-top:1px solid var(--line)"><h3>Totaal bedrijf</h3>
-    <p style="margin:4px 0">${fmt(tot.mha,2)} van ${fmt(tot.ha,2)} ha met een maatregel (${fmt(tot.ha?100*tot.mha/tot.ha:0,1)}%).</p>
-    <p style="margin:4px 0"><b>Eco-regelingen:</b> ${ecoR.length?eur(eco)+' per jaar':'geen'}</p>${ecoR.length?`<ul style="margin:0 0 4px;padding-left:18px">${ecoR.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>`:''}
-    <p style="margin:4px 0"><b>Steun Generalitat (agromilieu, brandzones):</b> ${eur(tot.agro)} per jaar</p>
-    ${ras?`<p style="margin:4px 0"><b>Autochtoon ras:</b> ${eur(ras)} per jaar</p>`:''}
-    <p style="margin:4px 0"><b>Samen ca. ${eur(som)} per jaar</b>, plus de basisinkomenssteun (niet meegerekend) en eventueel de toeslag voor gebieden met natuurlijke beperkingen (berggebied, ca. 65 tot 91 euro/ha).</p>
-    <p style="margin:4px 0"><b>Inkomensgat:</b> ${tot.gatBekend?(tot.gat>0?eur(tot.gat)+' per jaar te dekken uit andere bronnen (gebiedsproject, klimaatcredits, productlabel zoals Ramats de Foc, gemeente)':'geen tekort op de ingevulde percelen'):'vul bij een perceel de saldi in'}.</p>
-    <p style="margin:8px 0 2px"><b>Wat wint het gebied (natuur, brandpreventie, Pioneers of Our Time)?</b></p>${tot.winst.length?`<ul style="margin:0;padding-left:18px">${tot.winst.map(w=>`<li>${w}</li>`).join('')}</ul>`+`<p class="s" style="margin:4px 0 0">${[tot.brandHa&&fmt(tot.brandHa,1)+' ha brandpreventie',tot.n2kHa&&fmt(tot.n2kHa,1)+' ha in Natura 2000',tot.koolHa&&fmt(tot.koolHa,1)+' ha voor koolstof'].filter(Boolean).join(' · ')}</p>`:'<p class="s" style="margin:0">Nog geen maatregelen die bijdragen aan brandpreventie, Natura 2000 of koolstof.</p>'}
-    <p class="s" style="margin:8px 0 0">Bronnen: FEGA, definitieve bedragen eco-regelingen 2025 (schiereiland); PEPAC 2023-2027, interventiefiches FEADER Catalonië (pastures sostenibles, avifauna, conreus sostenibles, biologisch, rassen, ZLN); Generalitat, steun kuddes in strategische brandzones (2023-2028); IDEC (Natura 2000, PEIN); SIGPAC (gebruik, helling). Bedragen kunnen per jaar en bij overvraging veranderen.</p></div>`;
+  $('stotaal').innerHTML=`<div class="lg" style="border-top:1px solid var(--line)"><h3>${T('Totaal bedrijf')}</h3>
+    <p style="margin:4px 0">${T('{0} van {1} ha met een maatregel ({2}%).',fmt(tot.mha,2),fmt(tot.ha,2),fmt(tot.ha?100*tot.mha/tot.ha:0,1))}</p>
+    <p style="margin:4px 0"><b>${T('Eco-regelingen:')}</b> ${ecoR.length?T('{0} per jaar',eur(eco)):T('geen')}</p>${ecoR.length?`<ul style="margin:0 0 4px;padding-left:18px">${ecoR.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>`:''}
+    <p style="margin:4px 0"><b>${T('Steun Generalitat (agromilieu, brandzones):')}</b> ${T('{0} per jaar',eur(tot.agro))}</p>
+    ${ras?`<p style="margin:4px 0"><b>${T('Autochtoon ras:')}</b> ${T('{0} per jaar',eur(ras))}</p>`:''}
+    <p style="margin:4px 0">${T('<b>Samen ca. {0} per jaar</b>, plus de basisinkomenssteun (niet meegerekend) en eventueel de toeslag voor gebieden met natuurlijke beperkingen (berggebied, ca. 65 tot 91 euro/ha).',eur(som))}</p>
+    <p style="margin:4px 0"><b>${T('Inkomensgat:')}</b> ${tot.gatBekend?(tot.gat>0?T('{0} per jaar te dekken uit andere bronnen (gebiedsproject, klimaatcredits, productlabel zoals Ramats de Foc, gemeente)',eur(tot.gat)):T('geen tekort op de ingevulde percelen')):T('vul bij een perceel de saldi in')}.</p>
+    <p style="margin:8px 0 2px"><b>${T('Wat wint het gebied (natuur, brandpreventie, Pioneers of Our Time)?')}</b></p>${tot.winst.length?`<ul style="margin:0;padding-left:18px">${tot.winst.map(w=>`<li>${w}</li>`).join('')}</ul>`+`<p class="s" style="margin:4px 0 0">${[tot.brandHa&&T('{0} ha brandpreventie',fmt(tot.brandHa,1)),tot.n2kHa&&T('{0} ha in Natura 2000',fmt(tot.n2kHa,1)),tot.koolHa&&T('{0} ha voor koolstof',fmt(tot.koolHa,1))].filter(Boolean).join(' · ')}</p>`:'<p class="s" style="margin:0">'+T('Nog geen maatregelen die bijdragen aan brandpreventie, Natura 2000 of koolstof.')+'</p>'}
+    <p class="s" style="margin:8px 0 0">${T('Bronnen:')} ${T('FEGA, definitieve bedragen eco-regelingen 2025 (schiereiland); PEPAC 2023-2027, interventiefiches FEADER Catalonië (pastures sostenibles, avifauna, conreus sostenibles, biologisch, rassen, ZLN); Generalitat, steun kuddes in strategische brandzones (2023-2028); IDEC (Natura 2000, PEIN); SIGPAC (gebruik, helling). Bedragen kunnen per jaar en bij overvraging veranderen.')}</p></div>`;
 }
 document.addEventListener('gac-bedrijf',()=>{clearTimeout(teken.t);teken.t=setTimeout(teken,300)});
 teken();
