@@ -9,7 +9,7 @@
 :root{--bg:#fff;--ink:#14161a;--muted:#5b6168;--line:#e2e4e6;--acc:#2f6b3a}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
-body{font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg);display:grid;grid-template-columns:330px 1fr 340px;grid-template-rows:minmax(0,1fr);height:100vh;height:100dvh;overflow:hidden}
+body{font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg);display:grid;grid-template-columns:330px 1fr 340px;grid-template-rows:auto minmax(0,1fr);height:100vh;height:100dvh;overflow:hidden}
 aside,#rechts,#map{min-height:0}
 details.kd{border:1px solid var(--line);border-radius:8px;margin-bottom:6px;padding:6px 10px;font-size:13px}details.kd summary{cursor:pointer;display:flex;justify-content:space-between;gap:8px}details.kd summary span{color:var(--muted);text-align:right}details.kd p{margin:6px 0}button.toon{padding:5px 10px;font-size:13px}
 #rechts{overflow:auto;border-left:1px solid var(--line);padding:16px}
@@ -39,7 +39,7 @@ button{font:inherit;padding:8px 12px;border:0;border-radius:6px;background:var(-
 #info th{text-align:left;background:#f3f5f3;padding:4px 6px}
 #info td{padding:3px 6px;border-bottom:1px solid var(--line);vertical-align:top}
 #info td:first-child{color:var(--muted);width:45%}
-@media(max-width:1000px){body{grid-template-columns:1fr;grid-template-rows:55vh auto auto;height:auto;overflow:visible}aside,#rechts{overflow:visible}#map{order:-1;height:55vh}aside,#rechts{border:0}}
+@media(max-width:1000px){body{grid-template-columns:1fr;grid-template-rows:auto 55vh auto auto;height:auto;overflow:visible}aside,#rechts{overflow:visible}#map{order:-1;height:55vh}#balk{order:-2}aside,#rechts{border:0}}
 #hulpknop{background:#fff;color:var(--acc);border:1px solid var(--acc);padding:4px 10px;font-size:13px;margin:0 0 12px}
 dialog#hulp{max-width:560px;border:0;border-radius:10px;padding:20px 24px;box-shadow:0 10px 40px rgba(0,0,0,.25);font-size:14px}
 dialog#hulp h2{color:var(--ink);font-size:17px;margin:0 0 8px}dialog#hulp ol{padding-left:20px;margin:8px 0}dialog#hulp li{margin-bottom:6px}dialog::backdrop{background:rgba(0,0,0,.35)}
@@ -48,16 +48,21 @@ dialog#hulp h2{color:var(--ink);font-size:17px;margin:0 0 8px}dialog#hulp ol{pad
 button.snel{background:#fff;color:var(--acc);border:1px solid var(--acc);padding:4px 10px;font-size:13px}
 details.n2kd ul{margin:4px 0 8px;padding-left:18px}details.n2kd li{margin-bottom:3px}details.n2kd summary b{color:var(--ink)}
 .lay-n2k{filter:sepia(1) hue-rotate(55deg) saturate(2.5)}.lay-pein{filter:sepia(1) hue-rotate(5deg) saturate(3)}
-.taal{display:flex;gap:4px;justify-content:flex-end;margin:-6px 0 6px}.taal button{padding:2px 7px;font-size:12px;background:#fff;color:var(--acc);border:1px solid var(--line)}.taal button[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+#balk{grid-column:1/-1;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 16px;border-bottom:1px solid var(--line);background:#f6f8f6}#balk h1{margin:0;flex:1 1 auto}#balk #hulpknop{margin:0}#balk #kverslag{padding:6px 12px;font-size:14px}#balk #kstat{font-size:12.5px;color:var(--muted);flex-basis:100%;margin:0}#balk #kstat:empty{display:none}
+.taal{display:flex;gap:4px}.taal button{padding:2px 7px;font-size:12px;background:#fff;color:var(--acc);border:1px solid var(--line)}.taal button[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
 .tip{border-left:3px solid var(--acc);padding:4px 8px;margin:0 0 8px;font-size:13px}.tip b{display:block}
 </style>
 </head>
 <body>
-<aside>
-  <div id="taal" class="taal" role="group" aria-label="Taal / Language / Idioma / Llengua"></div>
+<header id="balk">
   <h1><span data-t>Gebiedsanalyse Catalonië</span> <small style="font-weight:400;color:var(--muted)">GAC</small></h1>
-  <p class="s" data-t="html.intro">Prototype. Open kaartlagen van de Generalitat (ICGC, IDEC) en de Spaanse overheid (SIGPAC) over elkaar. Klik op de kaart voor informatie op dat punt. Start in de Muga-vallei (Alt Empordà), het gebied van Pioneers of Our Time.</p>
   <button type="button" id="hulpknop" data-t>Hoe werkt het?</button>
+  <button type="button" id="kverslag" data-t>Maak verslag</button>
+  <div id="taal" class="taal" role="group" aria-label="Taal / Language / Idioma / Llengua"></div>
+  <p id="kstat" aria-live="polite"></p>
+</header>
+<aside>
+  <p class="s" data-t="html.intro">Prototype. Open kaartlagen van de Generalitat (ICGC, IDEC) en de Spaanse overheid (SIGPAC) over elkaar. Klik op de kaart voor informatie op dat punt. Start in de Muga-vallei (Alt Empordà), het gebied van Pioneers of Our Time.</p>
   <form id="zoek"><input type="search" id="q" placeholder="Zoek plaats, adres of toponiem" data-tp><button data-t>Zoek</button></form>
   <ul id="hits"></ul>
   <div class="rij" style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 0"><button type="button" class="snel" data-v="42.306,2.72,13">Albanyà</button><button type="button" class="snel" data-v="42.33,2.83,12" data-t>Muga-vallei</button><button type="button" class="snel" data-v="41.75,1.6,8" data-t>Heel Catalonië</button></div>
@@ -108,7 +113,7 @@ details.n2kd ul{margin:4px 0 8px;padding-left:18px}details.n2kd li{margin-bottom
 <script src="https://unpkg.com/leaflet.vectorgrid@1.3.0/dist/Leaflet.VectorGrid.bundled.js"></script>
 <script src="../lib/proj4.js"></script>
 <script src="i18n.js?v=1"></script>
-<script src="i18n-ui.js?v=1"></script>
+<script src="i18n-ui.js?v=2"></script>
 <script src="i18n-inhoud.js?v=1"></script>
 <script>GAC_I18N.vertaalDom(document);GAC_I18N.kiezer(document.getElementById('taal'));document.title=T(document.title)</script>
 <script src="app.js?v=7"></script>
@@ -116,6 +121,6 @@ details.n2kd ul{margin:4px 0 8px;padding-left:18px}details.n2kd li{margin-bottom
 <script src="verslag.js?v=5"></script>
 <script src="bedrijf.js?v=2"></script>
 <script src="sim.js?v=2"></script>
-<script src="analyse.js?v=3"></script>
+<script src="analyse.js?v=4"></script>
 </body>
 </html>

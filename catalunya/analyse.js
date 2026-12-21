@@ -134,6 +134,15 @@ async function word(res){
   }catch(e){console.error(e);st.textContent=T('Verslag maken mislukt')+': '+e.message}
   btn.disabled=false;btn.textContent=T('Maak Word-verslag');
 }
+// Knop "Maak verslag" in de balk bovenaan: analyse draaien en meteen het Word-verslag maken
+document.getElementById('kverslag').onclick=async e=>{
+  const b=e.currentTarget,st=document.getElementById('kstat'),per=KT.bedrijf.data.percelen;
+  if(!per.length){st.textContent=T('Zet eerst percelen in de kaart: klik ze aan, teken ze in of laad een bestand.');document.getElementById('bedrijf').scrollIntoView({behavior:'smooth'});return}
+  b.disabled=true;st.textContent=T('Analyseren...');
+  try{const res=await pool(per,2,analyseer);toon(res);st.textContent='';await word(res)}
+  catch(err){console.error(err);st.textContent=T('Analyse mislukt')+': '+err.message}
+  b.disabled=false;
+};
 const rij=document.createElement('div');rij.className='rij';
 rij.innerHTML='<button type="button" id="banalyse">'+T('Analyseer mijn bedrijf')+'</button>';
 document.getElementById('bimp').parentElement.after(rij);

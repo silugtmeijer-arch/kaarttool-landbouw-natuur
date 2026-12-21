@@ -399,6 +399,7 @@ GAC_I18N.add({
 `The Word report contains all of this plus the simulation, a map with legend per map layer (whole farm and per plot), aerial photos from 1945 to today, Natura 2000 objectives, opportunities and a discussion agenda. Making it takes a few minutes.`,
 `El informe Word contiene todo esto más la simulación, un mapa con leyenda por capa (toda la explotación y por recinto), ortofotos desde 1945 hasta hoy, objetivos de Natura 2000, oportunidades y una agenda de conversación. Generarlo tarda unos minutos.`,
 `L'informe Word conté tot això més la simulació, un mapa amb llegenda per capa (tota l'explotació i per recinte), ortofotos des de 1945 fins avui, objectius de Natura 2000, oportunitats i una agenda de conversa. Generar-lo triga uns minuts.`],
+[`Maak verslag`]:[`Make report`,`Generar informe`,`Genera informe`],
 [`Maak Word-verslag`]:[`Make Word report`,`Genera informe Word`,`Genera informe Word`],
 [`Sluiten`]:[`Close`,`Cerrar`,`Tanca`],
 [`Opgenomen in de simulatie`]:[`Added to the simulation`,`Añadido a la simulación`,`Afegit a la simulació`],
