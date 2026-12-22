@@ -25,6 +25,14 @@ Extra in de cursusversie (`cursus/cursus.js`): reliëf uit AHN (DTM of DSM 0,5 m
 - Noord-Brabant heeft geen open kaartdienst: `data/nb-ambitie.geojson` en `data/nb-anlb.geojson` zijn vereenvoudigde kopieën van de downloads op atlas.brabant.nl (`python3 tools/bouw_brabant.py`), getekend door `brabant.js`.
 - Drenthe zet ook de downloads achter een inlog (december 2026) en ontbreekt dus.
 
+## Eco-regeling
+
+Punten, waarden en drempels voor 2026 en 2027 staan met bron in `regels.js` en zijn op 22 december 2026 nagekeken bij RVO.
+
+## Controle
+
+`node tools/controle.js .` test syntaxis, testcode, sleutels, de drie kaarten op desktop en mobiel, en de berekening van de eco-regeling. Draait ook bij elke pull request.
+
 ## Zones rond Natura 2000
 
 - `data/n2000-zones.geojson`: voorgestelde zones van 500 of 1000 m rond 120 gebieden uit de voorlopige kabinetslijst (juni 2026), gemaakt met `python3 tools/bouw_n2000_zones.py` (lijst in `tools/n2000_zones_lijst.txt`). Kaart en klik in `zones.js`.
