@@ -5,21 +5,8 @@ const KT=window.KT,map=KT.map,esc=KT.esc;
 const ui=document.getElementById('simulatie');
 const PLAN='nnl-plan';
 
-// Eco-activiteiten: punten per ha (klimaat, bodem en lucht, water, landschap, biodiversiteit) en waarde per ha (regio 1 / regio 2).
-// Bron: RVO, Punten en waarde eco-activiteiten 2025 (zelfde systeem in 2026; actualiseren met de 2026-tabel).
-const ECO={
-  bufferAkker:{naam:'Kruidenrijke bufferstrook langs bouwland',p:[2,4,4,30,20],w:[1026,1026]},
-  bufferGras:{naam:'Kruidenrijke bufferstrook langs grasland',p:[0,0,3,30,20],w:[642,642]},
-  braak:{naam:'Groene braak',p:[2,4,0,10,40],w:[2868,3961]},
-  kruidengras:{naam:'Grasland met kruiden',p:[2,4,1,3,1],w:[181,181]},
-  langjarig:{naam:'Langjarig grasland',p:[4,4,3,1,1],w:[91,91]},
-  groenbedekking:{naam:'Groenbedekking',p:[2,3,3,1,1],w:[51,51]},
-  rustgewas:{naam:'Rustgewas',p:[4,4,4,2,2],w:[105,60]},
-  eiwit:{naam:'Stikstofbindend gewas',p:[3,2,0,1,1],w:[415,585]},
-  weide1500:{naam:'Weidegang min. 1.500 uur',p:[2,3,0,2,1],w:[45,45]},
-  weide2500:{naam:'Weidegang min. 2.500 uur',p:[3,4,0,2,2],w:[45,45]},
-};
-const DOELEN=['Klimaat','Bodem en lucht','Water','Landschap','Biodiversiteit'];
+// Eco-regeling: punten, waarden en drempels per jaar staan in regels.js.
+const REGELS=window.NNL_REGELS.eco,ECO=REGELS.activiteiten,DOELEN=REGELS.doelen;
 
 // Beheertypen. lg = ANLb-leefgebied (akker, grasland, dooradering), eco = eco-activiteit, nat = omvorming naar natuur.
 const BEHEER=[
@@ -55,6 +42,14 @@ try{const s=JSON.parse(localStorage.getItem(PLAN)||'null');if(s&&s.p) plan=Objec
 const bewaar=()=>{try{localStorage.setItem(PLAN,JSON.stringify(plan))}catch(e){}};
 const fmt=(x,n=0)=>(+x||0).toLocaleString('nl-NL',{minimumFractionDigits:n,maximumFractionDigits:n});
 const eur=x=>'\u20ac '+fmt(Math.round(x));
+// Uitkomst eco-regeling voor het hele bedrijf: pt = punten per doel, waarde in euro, ha = alle hectares, r = regio (0 of 1)
+function ecoUitkomst(pt,waarde,ha,r,jaar){
+  const J=REGELS.jaren[jaar],perHa=pt.map(v=>ha?v/ha:0),som=perHa.reduce((a,b)=>a+b,0),gem=ha?waarde/ha:0,E=1e-9;
+  const tekort=J.min[r].map((m,j)=>[DOELEN[j],m-perHa[j]]).filter(x=>x[1]>E);
+  const punten=som>=REGELS.minTotaal-E&&!tekort.length;
+  const niveau=J.niveaus?(J.niveaus.find(n=>gem>=n[1]-E)||null):null;
+  return {perHa,som,gem,tekort,punten,niveau,premie:!punten?0:J.niveaus?(niveau?niveau[1]:0):Math.min(gem,J.maxPremie)};
+}
 
 // Ligging opvragen: GetFeatureInfo op een punt binnen het perceel
 const inRing=(x,y,r)=>{let o=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const[xi,yi]=r[i],[xj,yj]=r[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)o=!o}return o};
@@ -162,9 +157,9 @@ async function teken(){
     const ha=Math.min(p.ha,s.ha>0?+s.ha:p.ha);
     const t=b.id&&lig?toets(b,lig):[],k=kleur(t);
     let eco='';
-    if(b.eco){const e=ECO[b.eco];e.p.forEach((v,j)=>tot.pt[j]+=v*ha);tot.waarde+=e.w[r]*ha;
+    if(b.eco){const e=ECO[b.eco];e.p.forEach((v,j)=>tot.pt[j]+=v*ha);const w=REGELS.jaren[plan.jaar].waarde[b.eco][r];tot.waarde+=w*ha;
       eco=`<p style="margin:6px 0 2px"><b>Eco-punten</b> (${fmt(ha,2)} ha): ${e.p.map((v,j)=>`${DOELEN[j]} ${fmt(v*ha,1)}`).join(' · ')}</p>`+
-        (plan.jaar==='2026'?`<p class="s" style="margin:0">Waarde voor het eco-niveau: ${eur(e.w[r]*ha)} (${eur(e.w[r])}/ha, tabel 2025). Dit bepaalt brons, zilver of goud; het is niet het uitbetaalde bedrag.</p>`:'')}
+        `<p class="s" style="margin:0">Waarde: ${eur(w*ha)} (${eur(w)}/ha, RVO ${plan.jaar}). Telt mee voor het gemiddelde van het hele bedrijf; het is niet het uitbetaalde bedrag.</p>`}
     if(b.id) tot.mha+=ha;
     let gat='';
     if(b.id){
@@ -194,19 +189,19 @@ async function teken(){
   $('slijst').querySelectorAll('input[data-k]').forEach(el=>el.onchange=()=>{const p=per[+el.dataset.i];plan.p[p.id]={...(plan.p[p.id]||{}),[el.dataset.k]:el.value};bewaar();teken()});
   $('slijst').querySelectorAll('details.sgat').forEach(el=>el.ontoggle=()=>{el.open?open.add(el.dataset.id):open.delete(el.dataset.id)});
   // Totaal bedrijf
-  const perHa=tot.pt.map(v=>tot.ha?v/tot.ha:0),som=perHa.reduce((a,b)=>a+b,0);
-  const jaar=plan.jaar==='2027'
-    ?`<p style="margin:4px 0">GLB 2027: minimaal 5 punten per ha over het hele bedrijf, plus een minimum per doel dat per regio verschilt. Dit plan: <b>${fmt(som,1)} punten/ha</b> ${som>=5?stip('g')+'haalt de 5':stip('o')+'nog onder de 5'}. Premie maximaal \u20ac 200/ha, dus maximaal ${eur(200*tot.ha)} voor ${fmt(tot.ha,2)} ha (wordt verlaagd als het budget overvraagd is).</p>`
-    :`<p style="margin:4px 0">2026: de gemiddelde waarde van je eco-activiteiten bepaalt het niveau (brons, zilver, goud). Dit plan: ${eur(tot.waarde)} totaal, <b>${eur(tot.ha?tot.waarde/tot.ha:0)}/ha</b> gemiddeld. Leg dit naast de drempels van RVO; andere eco-activiteiten van het bedrijf tellen mee.</p>`;
+  const u=ecoUitkomst(tot.pt,tot.waarde,tot.ha,r,plan.jaar),J=REGELS.jaren[plan.jaar],perHa=u.perHa;
+  const mist=u.tekort.map(([d,x])=>`${d.toLowerCase()} ${fmt(Math.ceil(x*100)/100,2)}`).join(', ');
+  const jaar=`<p style="margin:4px 0"><b>Eco-regeling ${plan.jaar}:</b> ${stip(u.punten?'g':'o')}${fmt(u.som,1)} van minimaal ${REGELS.minTotaal} punten per ha${u.punten?', en genoeg op elk doel':mist?`. Nog tekort per ha: ${mist}`:''}.</p>
+    <p style="margin:4px 0">Gemiddelde waarde: <b>${eur(u.gem)}/ha</b>. `+(!u.punten?'Zonder genoeg punten is er geen premie. ':plan.jaar==='2026'?(u.niveau?`Dat is niveau ${u.niveau[0]}: ${eur(u.premie)}/ha, samen ca. ${eur(u.premie*tot.ha)}. `:'Dat is te weinig voor brons (\u20ac 60/ha). '):`Premie ca. ${eur(u.premie)}/ha (gepland bedrag, maximaal ${eur(J.maxPremie)}), samen ca. ${eur(u.premie*tot.ha)}; lager als het landelijke budget op is. `)+`Alleen de maatregelen in dit plan tellen hier mee; andere eco-activiteiten van je bedrijf komen er nog bij.</p>`;
   $('stotaal').innerHTML=`<div class="lg" style="border-top:1px solid var(--line)"><h3>Totaal bedrijf</h3>
     <p style="margin:4px 0">${fmt(tot.mha,2)} van ${fmt(tot.ha,2)} ha in beheer (${fmt(tot.ha?100*tot.mha/tot.ha:0,1)}%).</p>
     <p style="margin:4px 0"><b>Eco-punten per ha bedrijf:</b> ${perHa.map((v,j)=>`${DOELEN[j]} ${fmt(v,2)}`).join(' · ')}</p>${jaar}
     <p style="margin:4px 0"><b>Subsidiegat:</b> ${tot.gatBekend?(tot.gat>0?eur(tot.gat)+' per jaar te dekken uit andere bronnen (provincie, terreinbeheerder, gebiedsfonds, ketenpremie)':'geen tekort op de ingevulde percelen'):'vul bij een perceel de saldi in'}.</p>
     <p style="margin:8px 0 2px"><b>Wat wint de terreinbeheerder?</b></p>${tot.winst.length?`<ul style="margin:0;padding-left:18px">${tot.winst.map(w=>`<li>${w}</li>`).join('')}</ul>`:'<p class="s" style="margin:0">Nog geen maatregelen die aansluiten op leefgebied, Natuurnetwerk of Natura 2000.</p>'}
-    <p class="s" style="margin:8px 0 0">Bronnen: natuurbeheerplannen 2026 en 2027 van Flevoland, Fryslân, Groningen, Overijssel, Gelderland, Utrecht, Noord-Holland, Zuid-Holland, Zeeland, Limburg en Noord-Brabant (Drenthe is niet open) (doelsoorten: Flevoland), RVO eco-regeling (punten en waarde 2025), RVO eco-regeling 2027, PDOK (provinciegrenzen, NNN, Natura 2000). Drenthe, Noord-Brabant en Limburg hebben geen open kaart van het natuurbeheerplan.</p></div>`;
+    <p class="s" style="margin:8px 0 0">Bronnen: natuurbeheerplannen 2026 en 2027 van Flevoland, Fryslân, Groningen, Overijssel, Gelderland, Utrecht, Noord-Holland, Zuid-Holland, Zeeland, Limburg en Noord-Brabant (Drenthe is niet open) (doelsoorten: Flevoland), <a href="${J.url}" target="_blank" rel="noopener">${J.bron}</a>, PDOK (provinciegrenzen, NNN, Natura 2000).</p></div>`;
 }
 document.addEventListener('nnl-bedrijf',()=>{clearTimeout(teken.t);teken.t=setTimeout(teken,300)});
 // Wacht tot de kaartlagen hun sublagen kennen (nodig voor de ligging)
 let n=0;const start=()=>{const ok=['nnn','n2k','flv'].every(id=>KT.LAYERS.find(d=>d.id===id)?.subs?.length);if(ok||n++>40) teken(); else setTimeout(start,250)};start();
-KT.simulatie={teken,plan:()=>plan,ECO,BEHEER,ligging,punt,gfi,laagVan,zet:(id,b)=>{plan.p[id]={...(plan.p[id]||{}),b};bewaar();teken()},LG,SOORT};
+KT.simulatie={teken,ecoUitkomst,plan:()=>plan,ECO,BEHEER,ligging,punt,gfi,laagVan,zet:(id,b)=>{plan.p[id]={...(plan.p[id]||{}),b};bewaar();teken()},LG,SOORT};
 }

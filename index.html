@@ -8,7 +8,7 @@
 <meta property="og:title" content="Natuurondernemer NL">
 <meta property="og:description" content="Wat kan jouw bedrijf bijdragen aan de natuurambitie van het gebied, en wat levert het op? Kaarten, simulatie en verslag per perceel.">
 <meta property="og:type" content="website">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="lib/leaflet/leaflet.css">
 <style>
 :root{--bg:#fff;--ink:#14161a;--muted:#5b6168;--line:#e2e4e6;--acc:#2f6b3a}
 *{box-sizing:border-box;min-width:0}
@@ -151,7 +151,7 @@ dialog#hulp dl{margin:6px 0;font-size:13.5px}dialog#hulp dt{font-weight:600;marg
   <h2>Legenda en uitleg</h2>
   <div id="legenda"><p class="s">Zet een kaartlaag aan om de legenda en uitleg te zien.</p></div>
 </aside>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="lib/leaflet/leaflet.js"></script>
 <script>
 {
 const P='https://service.pdok.nl/';
@@ -395,7 +395,8 @@ window.KT=Object.assign(window.KT||{},{LAYERS,INFO,DUID,KANS,map,esc,legUrl,rend
 <script src="lib/proj4.js"></script>
 <script src="extra.js?v=8"></script><script src="visie.js?v=3"></script>
 <script src="bedrijf.js?v=2"></script>
-<script src="sim.js?v=6"></script>
+<script src="regels.js?v=1"></script>
+<script src="sim.js?v=7"></script>
 <script src="analyse.js?v=9"></script>
 <script src="schippers.js?v=3"></script>
 <script src="waarnemingen.js?v=1"></script>
