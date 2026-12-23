@@ -26,7 +26,7 @@ async function keys(){
   try{sleutels=JSON.parse(localStorage.getItem('nnl-gbif-keys')||'null')}catch(e){}
   if(sleutels&&Object.keys(sleutels).length===DOEL.length) return sleutels;
   sleutels={};
-  await Promise.all(DOEL.map(async([,,w])=>{try{const j=await (await fetch(API+'species/match?'+new URLSearchParams({name:w,kingdom:'Animalia'}))).json();
+  await Promise.all(DOEL.map(async([,,w])=>{try{const j=await (await KT.haal(API+'species/match?'+new URLSearchParams({name:w,kingdom:'Animalia'}))).json();
     const k=j.acceptedUsageKey||j.usageKey;if(k) sleutels[w]=k}catch(e){}}));
   try{localStorage.setItem('nnl-gbif-keys',JSON.stringify(sleutels))}catch(e){}
   return sleutels;
@@ -51,7 +51,7 @@ function rand(ring,m){
 async function zoek(geom,extra){
   const q=new URLSearchParams({geometry:geom,year:JAREN,hasCoordinate:'true',occurrenceStatus:'PRESENT',limit:'0'});
   extra.forEach(([k,v])=>q.append(k,v));
-  const j=await (await fetch(API+'occurrence/search?'+q)).json();
+  const j=await (await KT.haal(API+'occurrence/search?'+q)).json();
   return j;
 }
 const facet=(j,f)=>(j.facets||[]).find(x=>x.field===f)?.counts||[];

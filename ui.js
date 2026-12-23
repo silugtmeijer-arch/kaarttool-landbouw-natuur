@@ -16,7 +16,7 @@ KT.provincie=async ll=>{
   const k=ll.lat.toFixed(3)+','+ll.lng.toFixed(3);if(pcache[k]) return pcache[k];
   const d=0.0005,u='https://service.pdok.nl/kadaster/bestuurlijkegebieden/wms/v1_0?'+new URLSearchParams({service:'WMS',version:'1.3.0',request:'GetFeatureInfo',
     layers:'Provinciegebied',query_layers:'Provinciegebied',styles:'',crs:'EPSG:4326',bbox:[ll.lat-d,ll.lng-d,ll.lat+d,ll.lng+d].join(','),width:11,height:11,i:5,j:5,info_format:'text/plain'});
-  return pcache[k]=fetch(u).then(r=>r.text()).then(t=>{const naam=(/naam = '([^']+)'/.exec(t)||[])[1]||null;return {naam,id:provId(naam)}}).catch(()=>({naam:null,id:null}));
+  return pcache[k]=KT.haal(u,'Provinciegrenzen').then(r=>r.text()).then(t=>{const naam=(/naam = '([^']+)'/.exec(t)||[])[1]||null;return {naam,id:provId(naam)}}).catch(()=>{delete pcache[k];return {naam:null,id:null}});
 };
 KT.PROV=PROV;KT.NIET_OPEN=NIET_OPEN;
 

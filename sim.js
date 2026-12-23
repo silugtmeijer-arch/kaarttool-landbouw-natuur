@@ -67,13 +67,19 @@ async function gfi(url,laag,ll){
   if(!laag) return null;
   const p=map.options.crs.project(ll),m=60;
   const u=url+'?'+new URLSearchParams({service:'WMS',version:'1.3.0',request:'GetFeatureInfo',layers:laag,query_layers:laag,styles:'',crs:'EPSG:3857',
-    bbox:[p.x-m,p.y-m,p.x+m,p.y+m].join(','),width:101,height:101,i:50,j:50,info_format:'application/json',feature_count:1});
-  try{const j=await (await fetch(u)).json();return (j.features||[]).length>0}catch(e){}
+    bbox:[p.x-m,p.y-m,p.x+m,p.y+m].join(','),width:101,height:101,i:50,j:50,info_format:'application/json',feature_count:10});
+  try{const j=await (await KT.haal(u)).json();return j.features?.length?j.features.map(f=>f.properties||{}):false}catch(e){if(e.name==='TimeoutError') return null}
   // Sommige diensten (ArcGIS) geven geen JSON: probeer XML
-  try{const r=await fetch(u.replace('info_format=application%2Fjson','info_format=text%2Fxml'));if(!r.ok) return null;const t=await r.text();
-    if(/ServiceException/i.test(t)) return null;return /<FIELDS\b|featureMember|<gml:|<[a-z0-9_]+:[A-Za-z0-9_]+ [^>]*fid=/i.test(t)}catch(e){return null}
+  try{const r=await KT.haal(u.replace('info_format=application%2Fjson','info_format=text%2Fxml'));if(!r.ok) return null;const t=await r.text();
+    if(/ServiceException/i.test(t)) return null;
+    if(!/<FIELDS\b|featureMember|<gml:|<[a-z0-9_]+:[A-Za-z0-9_]+ [^>]*fid=/i.test(t)) return false;
+    return [...t.matchAll(/agrarischNatuurType\s*(?:=\s*"|>)([^"<]*)/gi)].map(m=>({agrarischNatuurType:m[1]}))}catch(e){return null}
 }
 const laagVan=(id,re)=>{const d=KT.LAYERS.find(x=>x.id===id);if(!d||!d.subs?.length) return null;const s=re?d.subs.find(s=>re.test(s.name)):d.subs[0];return s?{url:d.url,naam:s.name}:null};
+// Leefgebied (A11 open grasland, A12 open akkerland, A15 dooradering) uit de kenmerken van een zoekgebied: veld agrarischNatuurType (IMNa)
+const leefgebieden=fs=>{
+  const c=(fs||[]).flatMap(o=>Object.entries(o).filter(([k])=>/^agrarischnatuurtype$/i.test(k)).flatMap(([,v])=>String(v).match(/A1[125]/g)||[]));
+  return c.length?{akker:c.includes('A12'),grasland:c.includes('A11'),dooradering:c.includes('A15')}:null};
 const cache={};
 async function ligging(p){
   if(cache[p.id]) return cache[p.id];
@@ -82,7 +88,7 @@ async function ligging(p){
   // Provincie via PDOK (bestuurlijke gebieden) op een punt binnen het perceel
   const pv=KT.provincie?await KT.provincie(ll):{id:null,naam:null},prov=pv.id;
   const pd=prov&&KT.LAYERS.find(x=>x.id===prov);
-  if(pd?.klaar) try{await pd.klaar}catch(e){}
+  if(pd?.klaar) try{await Promise.race([pd.klaar,new Promise(r=>setTimeout(r,15000))])}catch(e){}
   // Vaste namen voor Flevoland, Groningen en Fryslân (live gecontroleerd); andere provincies op naam en titel van de kaart
   const VAST={flv:{akker:/zoekgebied_akkerland/i,grasland:/zoekgebied_grasland/i,dooradering:/zoekgebied_dooradering/i,ambitie:/^gn_imna_natuur_ambitie$/i},
     gro:{akker:/^Natuurbeheerplan2026ZoekgebiedAgrarisch-A12/,grasland:/^Natuurbeheerplan2026ZoekgebiedAgrarisch-A11/,dooradering:/^Natuurbeheerplan2026ZoekgebiedAgrarisch-A15/,ambitie:/^Natuurbeheerplan2026BeheergebiedAmbitie$/},
@@ -101,13 +107,19 @@ async function ligging(p){
   const pl=k=>BRON[k]?q(BRON[k]):Promise.resolve(null);
   const [akker,gras,door,agr,ambitie,nnn,n2k,...nnnRond]=await Promise.all([pl('akker'),pl('grasland'),pl('dooradering'),pl('agrarisch'),pl('ambitie'),
     q(nnnL),q(n2kL),...rond.map(r=>nnnL?gfi(nnnL.url,nnnL.naam,r):Promise.resolve(null))]);
-  // Eén agrarisch zoekgebied (zoals Fryslân): geldt dan voor alle leefgebieden
-  let zg=BRON.agrarisch?(agr===null?null:{akker:agr,grasland:agr,dooradering:agr}):([akker,gras,door].some(v=>v!==null)?{akker,grasland:gras,dooradering:door}:null);
+  // Eén agrarisch zoekgebied (Fryslân, Overijssel, Gelderland, Utrecht, Zuid-Holland, Zeeland, Limburg): het leefgebied staat in de kenmerken.
+  // Is het leefgebied niet leesbaar, dan is het onbekend en niet 'alles mag'.
+  let zg=BRON.agrarisch?(agr===null?null:agr===false?{akker:false,grasland:false,dooradering:false}:leefgebieden(agr)):([akker,gras,door].some(v=>v!==null)?{akker,grasland:gras,dooradering:door}:null);
+  // Aparte kaarten per leefgebied: ook daar gaan de kenmerken voor (Groningen geeft op elke kaart alle leefgebieden terug)
+  if(!BRON.agrarisch&&zg){const l=leefgebieden([akker,gras,door].filter(Array.isArray).flat());if(l) Object.keys(zg).forEach(k=>{if(zg[k]!==null||l[k]) zg[k]=l[k]})}
   // Noord-Brabant: geen kaartdienst; ambitie en zoekgebied uit de download (brabant.js)
   let amb=ambitie;
-  if(prov==='nb'&&KT.nb){const r=await KT.nb.op(ll);if(r.ok){const z=c=>r.zoek.includes(c)?c:null;zg={akker:z('A12'),grasland:z('A11'),dooradering:z('A15')};amb=r.ambitie?r.ambitie.naam:null;BRON.ambitie={naam:'Brabant ambitiekaart (download)'};BRON.agrarisch={naam:'Brabant zoekgebied agrarisch (download)'}}}
+  if(prov==='nb'&&KT.nb){const r=await KT.nb.op(ll);if(r.ok){const z=c=>r.zoek.includes(c)?c:false;zg={akker:z('A12'),grasland:z('A11'),dooradering:z('A15')};amb=r.ambitie?r.ambitie.naam:null;BRON.ambitie={naam:'Brabant ambitiekaart (download)'};BRON.agrarisch={naam:'Brabant zoekgebied agrarisch (download)'}}}
   const bronnen=Object.fromEntries(Object.entries(BRON).filter(([,v])=>v).map(([k,v])=>[k,v.naam]));
-  return cache[p.id]={zg,ambitie:amb,nnn,n2k,nnnNabij:nnnRond.some(Boolean),prov:pv.naam||null,provId:prov,bronnen,ll};
+  const uit={zg,ambitie:amb,nnn,n2k,nnnNabij:nnnRond.some(Boolean),prov:pv.naam||null,provId:prov,bronnen,ll};
+  // Een mislukte aanvraag niet onthouden: de volgende keer opnieuw proberen
+  if(zg||!Object.values(BRON).some(Boolean)) cache[p.id]=uit;
+  return uit;
 }
 
 // Toets per perceel. Kleur: g (past), o (kan, met voorwaarden), r (niet via deze route), n (onbekend).
@@ -115,7 +127,7 @@ function toets(b,lig){
   const t=[];
   if(!b.id) return t;
   if(b.lg){
-    if(!lig.zg) t.push(['n','ANLb-leefgebied','Voor deze plek is het ANLb-zoekgebied niet in de tool bekend. Kijk in het natuurbeheerplan van de provincie of vraag het collectief.']);
+    if(!lig.zg||lig.zg[b.lg]==null) t.push(['n','ANLb-leefgebied','Voor deze plek is het ANLb-zoekgebied niet in de tool bekend. Kijk in het natuurbeheerplan van de provincie of vraag het collectief.']);
     else if(lig.zg[b.lg]) t.push(['g','ANLb-leefgebied',`Ligt in het zoekgebied ${LG[b.lg]}. Agrarisch natuurbeheer (ANLb) via het collectief is hier mogelijk.`]);
     else t.push([b.eco?'o':'r','ANLb-leefgebied',`Ligt buiten het zoekgebied ${LG[b.lg]}. Geen ANLb-vergoeding${b.eco?', wel de eco-regeling':'; zoek een ander fonds (provincie, gemeente, waterschap, terreinbeheerder)'}.`]);
   }

@@ -3,7 +3,8 @@
 // 1. syntaxis van alle eigen scripts, 2. resten van testcode en sleutels,
 // 3. NNL, GAC en cursus openen op desktop en mobiel, een perceel analyseren en kijken of het venster gevuld is.
 // Alle kaartdiensten staan hierbij uit: de kaart moet ook dan blijven werken.
-// 4. de eco-regeling narekenen met enkele met de hand berekende voorbeelden.
+// 4. een kaartdienst die niet antwoordt houdt de analyse niet op, en het juiste ANLb-leefgebied staat erin.
+// 5. de eco-regeling narekenen met enkele met de hand berekende voorbeelden.
 // Alleen de cursusversie mag Leaflet van unpkg halen; is dat geblokkeerd, dan uit LEAFLET_DIR (map met het uitgepakte npm-pakket leaflet).
 const fs=require('fs'),path=require('path'),http=require('http'),{execFileSync}=require('child_process');
 const root=path.resolve(process.argv[2]||'.'),LEAFLET=process.env.LEAFLET_DIR;
@@ -66,6 +67,28 @@ const ECO=[['rustgewas',10,0,'2026',100],['bufferAkker',10,0,'2026',200],['kruid
       }
     }catch(e){fout(wie,e.message.split('\n')[0])}
   })));
+  // Een kaartdienst die nooit antwoordt mag de analyse niet ophouden, en het leefgebied komt uit de kenmerken van het zoekgebied
+  {
+    const wie='NNL trage kaartdienst',p=await b.newPage(),json=(r,j)=>r.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(j)}),
+      tekst=(r,body)=>r.fulfill({contentType:'text/xml',headers:{'access-control-allow-origin':'*'},body});
+    await p.route(u=>u.hostname!=='localhost',r=>{
+      const u=new URL(r.request().url()),q=k=>u.searchParams.get(k)||'';
+      if(/bestuurlijkegebieden/.test(u.pathname)&&q('request')==='GetFeatureInfo') return tekst(r,"naam = 'Gelderland'");
+      if(u.hostname==='geoserver.gelderland.nl'&&q('request')==='GetCapabilities') return tekst(r,'<WMS_Capabilities><Capability><Layer><Layer><Name>PN27_ZoekGebiedAgrarisch</Name><Title>2027 Zoekgebied agrarisch</Title></Layer></Layer></Capability></WMS_Capabilities>');
+      if(u.hostname==='geoserver.gelderland.nl'&&q('request')==='GetFeatureInfo') return json(r,{features:[{properties:{agrarischnatuurtype:'A15'}}]});
+      if(q('layers')==='structuurvisiegebied_p') return; // antwoordt nooit
+      return r.abort();
+    });
+    await p.addInitScript(g=>localStorage.setItem('nnl-bedrijf',JSON.stringify({naam:'Test',percelen:[1,2].map(i=>({id:'t'+i,naam:'Test '+i,gewas:'Grasland, blijvend',ha:9,geometry:g}))})),vierkant(6.4,52.1));
+    try{
+      await p.goto(basis+'/');await p.waitForFunction(()=>window.KT&&document.getElementById('banalyse'),null,{timeout:10000});
+      await p.evaluate(()=>{KT.haalLimiet=1000;document.querySelectorAll('dialog[open]').forEach(d=>d.close());document.getElementById('banalyse').click()});
+      await p.waitForSelector('dialog#analyse[open]',{timeout:20000});
+      const t=await p.evaluate(()=>document.querySelector('dialog#analyse').textContent);
+      if(!/Geen antwoord gekregen van: [^.]*Provinciale visie/.test(t)) fout(wie,'uitgevallen kaartlaag wordt niet gemeld');
+      if(!/zoekgebied dooradering/.test(t)||/zoekgebied open grasland:/.test(t)) fout(wie,'verkeerd ANLb-leefgebied (verwacht: dooradering)');
+    }catch(e){fout(wie,e.message.split('\n')[0])}
+  }
   await b.close();server.close();
   if(fouten.length){console.error('NIET KLAAR VOOR LIVE\n- '+[...new Set(fouten)].join('\n- '));process.exit(1)}
   console.log('In orde: scripts, testcode, sleutels, en NNL, GAC en cursus op desktop en mobiel.');

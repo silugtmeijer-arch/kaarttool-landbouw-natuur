@@ -2,6 +2,30 @@
 // Gebruikt window.KT (gezet in index.html): LAYERS, INFO, DUID, KANS, map, esc.
 (()=>{
 const {LAYERS,INFO,DUID,KANS,map,esc}=window.KT;
+
+// ---------- Aanvraag aan een kaartdienst met tijdslimiet ----------
+// Antwoordt een dienst niet, dan gaat de rest door. De tijd loopt pas als de aanvraag echt start (hooguit 12 tegelijk per dienst),
+// zodat wachten in de rij niet als uitval telt. Na 3 keer geen antwoord slaan we die kaartlaag 2 minuten over.
+KT.haalLimiet=15000;
+const TEGELIJK=12,RUST=120000,rijen={},stil=new Map();
+KT.haal=(url,naam)=>new Promise((res,rej)=>{
+  const u=new URL(url,location.href),laag=u.searchParams.get('layers')||'',sl=u.origin+u.pathname+'|'+laag,rij=rijen[u.origin]||(rijen[u.origin]={n:0,w:[]});
+  const uit=()=>{const s=stil.get(sl);return s&&s.n>=3&&Date.now()-s.t<RUST};
+  const volgende=()=>{while(rij.n<TEGELIJK&&rij.w.length) rij.w.shift()()};
+  rij.w.push(()=>{
+    if(uit()){const e=new Error('kaartdienst antwoordt niet');e.name='TimeoutError';return rej(e)}
+    rij.n++;
+    // De inhoud hoort ook binnen de tijd te komen: daarom hier al helemaal inlezen
+    fetch(url,{signal:AbortSignal.timeout(KT.haalLimiet)}).then(async r=>{const b=await r.blob();stil.delete(sl);res(new Response(b,{status:r.status,headers:{'Content-Type':r.headers.get('Content-Type')||''}}))})
+      .catch(e=>{if(e.name==='TimeoutError'){const s=stil.get(sl);stil.set(sl,{n:(s&&Date.now()-s.t<RUST?s.n:0)+1,t:Date.now(),naam:naam||laag||u.hostname})}rej(e)})
+      .finally(()=>{rij.n--;volgende()});
+  });
+  volgende();
+});
+// Kaartlagen die de afgelopen 2 minuten geen antwoord gaven
+KT.stilleLagen=()=>[...new Set([...stil.values()].filter(s=>Date.now()-s.t<RUST).map(s=>s.naam))];
+KT.stilTekst=l=>l?.length?`Geen antwoord gekregen van: ${l.join(', ')}. Deze gegevens kunnen bij een deel van de percelen ontbreken. Probeer het later opnieuw.`:'';
+
 const R=6378137,SPAN=2*Math.PI*R;
 const RD='+proj=sterea +lat_0=52.15616055555555 +lon_0=5.38763888888889 +k=0.9999079 +x_0=155000 +y_0=463000 +ellps=bessel +towgs84=565.417,50.3319,465.552,-0.398957,0.343988,-1.8774,4.0725 +units=m +no_defs';
 const merc2ll=(x,y)=>[x/R*180/Math.PI,(2*Math.atan(Math.exp(y/R))-Math.PI/2)*180/Math.PI];
@@ -10,7 +34,7 @@ const toRD=(lon,lat)=>proj4(RD,[lon,lat]);
 const nl=(v,d=2)=>Number(v).toLocaleString('nl-NL',{maximumFractionDigits:d});
 const LUCHT=(z,x,y)=>`https://service.pdok.nl/hwh/luchtfotorgb/wmts/v1_0/Actueel_orthoHR/EPSG:3857/${z}/${x}/${y}.jpeg`;
 
-function loadImg(url,cors=true){return new Promise((res,rej)=>{const i=new Image();if(cors)i.crossOrigin='anonymous';i.onload=()=>res(i);i.onerror=()=>rej(new Error('laden mislukt'));i.src=url})}
+function loadImg(url,cors=true){return new Promise((res,rej)=>{const i=new Image();if(cors)i.crossOrigin='anonymous';const t=setTimeout(()=>{rej(new Error('laden duurt te lang'));i.src=''},30000);i.onload=()=>{clearTimeout(t);res(i)};i.onerror=()=>{clearTimeout(t);rej(new Error('laden mislukt'))};i.src=url})}
 async function pool(items,n,fn){const out=new Array(items.length);let k=0;await Promise.all(Array.from({length:Math.min(n,items.length)},async()=>{while(k<items.length){const i=k++;out[i]=await fn(items[i],i)}}));return out}
 
 // ---------- Topotijdreis (Kadaster via Esri Nederland, tegels in RD) ----------
@@ -109,7 +133,7 @@ const VAL=/^(value_list|GRAY_INDEX|value|waarde|Band1|pixel|PALETTE_INDEX)$/i;
 const leeg=v=>v===null||v===''||v===undefined||(typeof v==='number'&&(v<=-9999||Math.abs(v)>1e20));
 async function gfi(url,layer,p){
   const m=15,v={minx:p[0]-m,maxx:p[0]+m,miny:p[1]-m,maxy:p[1]+m,W:31,H:31};
-  try{const j=await (await fetch(wmsUrl(url,layer,v,{request:'GetFeatureInfo',query_layers:layer,i:15,j:15,info_format:'application/json',feature_count:1}))).json();
+  try{const j=await (await KT.haal(wmsUrl(url,layer,v,{request:'GetFeatureInfo',query_layers:layer,i:15,j:15,info_format:'application/json',feature_count:1}))).json();
     const pr=j.features?.[0]?.properties;if(!pr)return null;const o={};for(const [k,x] of Object.entries(pr)){if(SKIP.test(k)||leeg(x)||typeof x==='object')continue;o[VAL.test(k)?'Waarde':k]=x}return Object.keys(o).length?o:null}catch(e){return null}}
 function samenvat(rs){
   const hit=rs.filter(Boolean),keys=[...new Set(hit.flatMap(Object.keys))].slice(0,8);
@@ -119,11 +143,11 @@ function samenvat(rs){
     const cnt={};vs.forEach(x=>cnt[x]=(cnt[x]||0)+1);const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]);
     return [k,top.slice(0,5).map(([x,c])=>`${typeof x==='number'?nl(x):x} (${c}×)`).join('; ')+(top.length>5?' en meer':''),num?nv.reduce((a,b)=>a+b,0)/nv.length:top[0][0]]}).filter(Boolean)};
 }
-async function legenda(url){try{const b=await (await fetch(url)).blob();if(!b.type.startsWith('image'))return null;const bm=await createImageBitmap(b);
+async function legenda(url){try{const b=await (await KT.haal(url)).blob();if(!b.type.startsWith('image'))return null;const bm=await createImageBitmap(b);
   const cv=document.createElement('canvas');cv.width=bm.width;cv.height=bm.height;const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,bm.width,bm.height);c.drawImage(bm,0,0);
   return {data:await canvasNaarPng(cv),w:bm.width,h:bm.height}}catch(e){return null}}
 async function plaatsnaam(ll){ll=ll.flat();try{const c=ll.reduce((a,q)=>[a[0]+q.lat/ll.length,a[1]+q.lng/ll.length],[0,0]);
-  const j=await (await fetch(`https://api.pdok.nl/bzk/locatieserver/search/v3_1/reverse?lat=${c[0]}&lon=${c[1]}&rows=1&type=woonplaats`)).json();return j.response?.docs?.[0]?.weergavenaam||''}catch(e){return ''}}
+  const j=await (await KT.haal(`https://api.pdok.nl/bzk/locatieserver/search/v3_1/reverse?lat=${c[0]}&lon=${c[1]}&rows=1&type=woonplaats`)).json();return j.response?.docs?.[0]?.weergavenaam||''}catch(e){return ''}}
 
 let docxLib=null;
 async function laadDocx(){if(window.docx)return window.docx;if(!docxLib)docxLib=new Promise((res,rej)=>{const s=document.createElement('script');s.src='lib/docx-8.5.0.umd.js';s.onload=()=>res(window.docx);s.onerror=()=>rej(new Error('Word-module niet geladen'));document.head.appendChild(s)});return docxLib}
