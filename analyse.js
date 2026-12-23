@@ -34,10 +34,10 @@ const tekst=(o,re)=>{if(!o) return null;const k=Object.keys(o).find(k=>re.test(k
 async function gfiMerc(l,p){
   const m=15,u=l.url+'?'+new URLSearchParams({service:'WMS',version:'1.3.0',request:'GetFeatureInfo',layers:l.naam,query_layers:l.naam,styles:'',crs:'EPSG:3857',
     bbox:[p[0]-m,p[1]-m,p[0]+m,p[1]+m].join(','),width:31,height:31,i:15,j:15,info_format:'application/json',feature_count:1});
-  try{const j=await (await fetch(u)).json();return j.features?.[0]?.properties||null}catch(e){return null}
+  try{const j=await (await KT.haal(u,l.titel)).json();return j.features?.[0]?.properties||null}catch(e){return null}
 }
 // Alle ~16 meetpunten van een perceel voor één laag
-async function laagPunten(id,re,pts){const l=KT.simulatie.laagVan(id,re);if(!l) return [];
+async function laagPunten(id,re,pts){const l=KT.simulatie.laagVan(id,re);if(!l) return [];l.titel=KT.LAYERS.find(x=>x.id===id)?.name;
   const out=[];for(let i=0;i<pts.length;i+=6) out.push(...await Promise.all(pts.slice(i,i+6).map(p=>gfiMerc(l,p))));return out}
 const modus=a=>{const c={};a.filter(x=>x!=null).forEach(x=>c[x]=(c[x]||0)+1);return Object.entries(c).sort((x,y)=>y[1]-x[1])};
 const pct=(n,t)=>Math.round(100*n/t)+'%';
@@ -49,7 +49,7 @@ const PLU_L=[['enkelbestemming','Bestemming'],['dubbelbestemming','Dubbelbestemm
 async function pluPunt(laag,p){
   const m=5,u=PLU+'?'+new URLSearchParams({service:'WMS',version:'1.3.0',request:'GetFeatureInfo',layers:laag,query_layers:laag,styles:'',crs:'EPSG:3857',
     bbox:[p[0]-m,p[1]-m,p[0]+m,p[1]+m].join(','),width:11,height:11,i:5,j:5,info_format:'application/json',feature_count:8});
-  try{const j=await (await fetch(u)).json();return (j.features||[]).filter(f=>!f.bbox||Math.abs(f.bbox[2]-f.bbox[0])<150000).map(f=>f.properties)}catch(e){return []}
+  try{const j=await (await KT.haal(u,(PLU_L.find(x=>x[0]===laag)||[])[1])).json();return (j.features||[]).filter(f=>!f.bbox||Math.abs(f.bbox[2]-f.bbox[0])<150000).map(f=>f.properties)}catch(e){return []}
 }
 async function plannen(pts){
   const sel=pts.length>4?[0,1,2,3].map(k=>pts[Math.floor(k*pts.length/4+pts.length/8)]):pts;
@@ -98,7 +98,12 @@ async function analyseer(p){
   } else stappen.push('Al natuurterrein: beheer gericht op instandhouding of op een hoger type.');
   stappen.push(`Instandhouden als ${TYPE[doel].naam}: ${n}, bij voorkeur strorijke vaste mest; ${doel==='3'?'weiden naar draagkracht, richtlijn 1,5 GVE/ha':'richtlijn 1 GVE/ha'}. Maaien kan later (vanaf juni) voor bloei en zaadzetting.`);
   const ligTxt=[];
-  if(lig.zg) ligTxt.push(lig.zg.grasland?'In ANLb-zoekgebied open grasland: kruidenrijk grasland kan via het collectief.':'Buiten ANLb-zoekgebied open grasland: geen ANLb-vergoeding voor graslandbeheer, wel eco-regeling.');
+  const zgN=lig.zg?Object.entries(lig.zg).filter(([,v])=>v).map(([k])=>KT.simulatie.LG[k]):[];
+  if(lig.zg?.grasland) ligTxt.push(`In ANLb-zoekgebied ${zgN.join(' en ')}: kruidenrijk grasland kan via het collectief.`);
+  // Dooradering: landschapselementen, randen en kruidenrijk grasland als onderdeel daarvan (Natuurbeheerplan Gelderland 2026, par. 4.5 en bijlage 1)
+  else if(lig.zg?.dooradering) ligTxt.push(`In ANLb-zoekgebied ${zgN.join(' en ')}, niet in open grasland: via het collectief vooral vergoeding voor heggen, houtwallen, poelen en kruidenrijke randen. Vraag het collectief of graslandbeheer hier ook kan.`);
+  else if(zgN.length) ligTxt.push(`In ANLb-zoekgebied ${zgN.join(' en ')}, niet in open grasland: vraag het collectief welk beheer hier kan. Graslandbeheer telt wel mee in de eco-regeling.`);
+  else if(lig.zg&&!Object.values(lig.zg).includes(null)) ligTxt.push('Buiten de ANLb-zoekgebieden: geen ANLb-vergoeding voor graslandbeheer, wel eco-regeling.');
   else ligTxt.push((lig.prov&&KT.NIET_OPEN?.[lig.prov]?KT.NIET_OPEN[lig.prov]+' ':'')+'ANLb-zoekgebied voor deze plek niet bekend in de tool; kijk in het natuurbeheerplan van de provincie.');
   if(lig.ambitie) ligTxt.push('Ambitiekaart natuurbeheerplan: hier staat een natuurambitie.');
   else if(lig.ambitie===false) ligTxt.push('Ambitiekaart natuurbeheerplan: geen natuurambitie op dit perceel.');
@@ -130,7 +135,8 @@ function overzicht(res){
 function toon(res){
   const naam=KT.bedrijf.data.naam||'Mijn bedrijf',o=overzicht(res);
   dlg.innerHTML=`<h2 style="color:var(--ink);font-size:18px;margin:0 0 4px">Bedrijfsanalyse: ${esc(naam)}</h2>
-  <p class="s">${res.length} ${res.length===1?'perceel':'percelen'}, ${f2(o.tot)} ha. Uitgangspunt: ontwikkeling naar kruidenrijk grasland (graslandtypen en beheer volgens Wim Schippers).</p>
+  <p class="s">${res.length} ${res.length===1?'perceel':'percelen'}, ${f2(o.tot)} ha. Uitgangspunt: ontwikkeling naar kruidenrijk grasland (graslandtypen en beheer volgens Wim Schippers).</p>${res.stil?.length?`
+  <p class="s"><b>Let op:</b> ${esc(KT.stilTekst(res.stil))}</p>`:''}
   <div class="lay" style="font-size:13px"><h3 style="font-size:15px;margin:0 0 6px">Het bedrijf als geheel</h3>
     <p style="margin:0 0 4px"><b>Gewassen:</b> ${Object.entries(o.per).sort((a,b)=>b[1]-a[1]).map(([g,h])=>esc(g)+' '+f2(h)+' ha').join(' · ')}</p>
     <p style="margin:0 0 4px"><b>Ligging:</b> ${o.ligt.length?esc(o.ligt.join(', '))+'.':'geen percelen in of bij Natuurnetwerk, ambitie of zoekgebied (voor zover bekend in de tool).'}</p>
@@ -251,6 +257,7 @@ async function word(res){
       const B=[];
       B.push(Hd('Percelen in detail'));
       B.push(P(`${res.length} ${res.length===1?'perceel':'percelen'}, samen ${f2(o.tot)} ha. Bodem, grondwater en hoogte zijn bepaald op ongeveer 16 meetpunten binnen elk perceel: de meest voorkomende bodem en grondwatertrap, en de gemiddelde hoogte.`));
+      if(res.stil?.length) B.push(P('Let op: '+KT.stilTekst(res.stil)));
       B.push(tabel(res.map((r,i)=>[pnaam(r.p,i),r.p.gewas||'onbekend',f2(r.p.ha),bodemTxt(r),r.g||'onbekend',r.h!=null?f2(r.h):'onbekend']),['Perceel','Huidig gebruik (BRP)','ha','Bodem','Grondwater','Maaiveld (m NAP)']));
       B.push(PB('Ligging:',o.ligt.length?o.ligt.join(', ')+'.':'geen percelen in of bij Natuurnetwerk, ambitie of zoekgebied (voor zover bekend in de tool).'));
       B.push(Hd('Kruidenrijk grasland per perceel'));
@@ -290,7 +297,7 @@ document.getElementById('banalyse').onclick=async e=>{
   const per=KT.bedrijf.data.percelen;
   if(!per.length){document.getElementById('bstat').textContent='Zet eerst percelen in de kaart: klik ze aan, teken ze in of laad een bestand.';return}
   const b=e.target;b.disabled=true;b.textContent='Analyseren...';
-  try{toon(await Promise.all(per.map(analyseer)))}
+  try{const res=await Promise.all(per.map(analyseer));res.stil=KT.stilleLagen();toon(res)}
   catch(err){document.getElementById('bstat').textContent='Analyse mislukt: '+err.message}
   b.disabled=false;b.textContent='Analyseer mijn bedrijf';
 };
