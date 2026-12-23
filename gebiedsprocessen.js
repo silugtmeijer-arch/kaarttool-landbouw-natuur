@@ -12,7 +12,7 @@ const EXACT=[
   {naam:'Zeeland: gebiedscontouren gebiedenaanpak',url:'https://opengeodata.zeeland.nl/geoserver/gba/wms',laag:'ext_gba_gebiedscontour'}
 ];
 let data=null,laag=null,exact=[];
-const laad=fetch('data/gebiedsprocessen.geojson?v=1').then(r=>r.json()).then(j=>data=j).catch(()=>null);
+const laad=fetch('data/gebiedsprocessen.geojson?v=2').then(r=>r.json()).then(j=>data=j).catch(()=>null);
 
 // Punt in (multi)polygoon, met gaten
 function inRing(x,y,r){let b=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const [xi,yi]=r[i],[xj,yj]=r[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi) b=!b}return b}

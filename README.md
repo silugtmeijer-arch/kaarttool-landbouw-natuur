@@ -35,4 +35,4 @@ Punten, waarden en drempels voor 2026 en 2027 staan met bron in `regels.js` en z
 
 ## Zones rond Natura 2000
 
-- `data/n2000-zones.geojson`: voorgestelde zones van 500 of 1000 m rond 120 gebieden uit de voorlopige kabinetslijst (juni 2026), gemaakt met `python3 tools/bouw_n2000_zones.py` (lijst in `tools/n2000_zones_lijst.txt`). Kaart en klik in `zones.js`.
+- `data/n2000-zones.geojson`: voorgestelde zones van 500 of 1000 m rond 120 gebieden uit de voorlopige kabinetslijst (juni 2026; sinds november 2026 mogen provincies een eigen plan indienen), gemaakt met `python3 tools/bouw_n2000_zones.py` (lijst in `tools/n2000_zones_lijst.txt`). Kaart en klik in `zones.js`.

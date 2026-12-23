@@ -1,5 +1,6 @@
 // Voorgestelde zones rond Natura 2000 (kabinet "Weer ruimte voor boer, natuur en bouw", juni 2026):
 // 500 of 1000 m rond 120 stikstofgevoelige gebieden, met regels voor extensievere landbouw (vanaf uiterlijk 2035).
+// Sinds 3 november 2026 mogen provincies tot 1 september 2028 een eigen plan indienen; anders gelden de rijksregels (Kamerstuk 2026D55196).
 // Data: data/n2000-zones.geojson (tools/bouw_n2000_zones.py). De lijst is voorlopig; naar verwachting vallen ca. 20 gebieden af.
 // KT.n2kZone(latlng) geeft de zone(s) op een punt, voor klik en verslag.
 {
@@ -14,7 +15,7 @@ KT.n2kZone=async ll=>{try{await laad()}catch(e){return null}return data.features
 
 const el=document.createElement('div');el.className='lay';el.id='zonekaart';el.dataset.groep='beleid';
 el.innerHTML=`<label><input type="checkbox" id="zn-aan"> Zones rond Natura 2000 (kabinetsvoorstel) <span class="grp">Beleid en visie</span></label>
-<p class="uitleg" id="zn-u" style="display:none">Het kabinet stelt een zone voor van <b style="color:#e0a100">500 m</b> of <b style="color:#c62828">1000 m</b> rond 120 stikstofgevoelige Natura 2000-gebieden. Daar komen regels voor extensievere landbouw (veebezetting, mest, gewasbescherming). De regels worden in januari 2027 vastgesteld en gaan uiterlijk 1 januari 2035 in. De lijst is voorlopig: naar verwachting vallen nog ongeveer 20 gebieden af. Flevoland heeft geen gebied op de lijst. Bron: verdiepingsbijlage bij de kabinetsbrief (Tweede Kamer, juni 2026).</p>
+<p class="uitleg" id="zn-u" style="display:none">Voorstel van het kabinet uit juni 2026: een zone van <b style="color:#e0a100">500 m</b> of <b style="color:#c62828">1000 m</b> rond 120 stikstofgevoelige Natura 2000-gebieden. <b>Sinds 3 november 2026 mogen provincies per gebied een eigen plan maken.</b> Dat moet voor 1 september 2028 klaar zijn. Lukt dat niet, dan gelden de rijksregels: hooguit 1,5 GVE vee en 170 kg stikstof per hectare. Die gaan uiterlijk 1 januari 2035 in. Het kabinet wil in januari 2027 vaststellen voor welke gebieden dit geldt. De kaart toont nog de voorlopige lijst van juni. Flevoland heeft geen gebied op die lijst. Bronnen: verdiepingsbijlage bij de kabinetsbrief (Tweede Kamer, juni 2026) en <a href="https://www.tweedekamer.nl/downloads/document?id=2026D55196" target="_blank" rel="noopener">programma Landbouw, Natuur en Stikstof</a> (3 november 2026). Stand: 23 december 2026.</p>
 <div class="st" id="zn-st" style="color:var(--muted)"></div>`;
 const box=document.getElementById('layers');
 const beleid=box.querySelector('details.groep[data-g="beleid"] .gl');
@@ -34,7 +35,7 @@ cb.onchange=async()=>{
 map.on('click',async ev=>{
   if(!cb.checked||KT.drawing||KT.kiezen) return;
   const z=await KT.n2kZone(ev.latlng);const info=document.getElementById('info');if(!info||!z) return;
-  const t=`<table class="zn"><tr><th colspan="2">Zone rond Natura 2000 (kabinetsvoorstel, voorlopig)</th></tr>${z.length?z.map(p=>`<tr><td>${esc(p.naam)}</td><td>zone ${p.zone} m (${esc(p.provincie)})</td></tr>`).join(''):'<tr><td colspan="2">Dit punt ligt niet in een voorgestelde zone (wel kan het in het Natura 2000-gebied zelf liggen).</td></tr>'}</table>`;
+  const t=`<table class="zn"><tr><th colspan="2">Zone rond Natura 2000 (kabinetsvoorstel juni 2026, voorlopig)</th></tr>${z.length?z.map(p=>`<tr><td>${esc(p.naam)}</td><td>zone ${p.zone} m (${esc(p.provincie)})</td></tr>`).join(''):'<tr><td colspan="2">Dit punt ligt niet in een voorgestelde zone (wel kan het in het Natura 2000-gebied zelf liggen).</td></tr>'}</table>`;
   setTimeout(()=>{info.querySelector('table.zn')?.remove();info.insertAdjacentHTML('afterbegin',t)},700);
 });
 if(KT.HASH?.lagen?.has('zones')){cb.checked=true;cb.dispatchEvent(new Event('change'))}
