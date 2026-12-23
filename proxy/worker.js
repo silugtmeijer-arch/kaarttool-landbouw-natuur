@@ -23,6 +23,19 @@ const BRON = {
 };
 const SLEUTEL = { dso: env => env.DSO_KEY, rp: env => env.RP_KEY, limburg: () => null };
 
+// Rem op misbruik, per bezoeker per minuut. De teller staat in het geheugen van de Worker en geldt dus
+// per Cloudflare-locatie en bij benadering. Limburg levert kaarttegels en krijgt daarom meer ruimte.
+const PER_MINUUT = { dso: 120, rp: 120, limburg: 900 };
+let minuut = 0, teller = new Map();
+function teVeel(req, dienst) {
+  const nu = Math.floor(Date.now() / 60000);
+  if (nu !== minuut) { minuut = nu; teller = new Map(); }
+  const wie = dienst + '|' + (req.headers.get('CF-Connecting-IP') || 'onbekend');
+  const n = (teller.get(wie) || 0) + 1;
+  teller.set(wie, n);
+  return n > PER_MINUUT[dienst];
+}
+
 function cors(req) {
   const o = req.headers.get('Origin') || '';
   return {
@@ -46,6 +59,9 @@ export default {
     if (pad.includes('..')) return new Response('Ongeldig pad', { status: 400, headers: h });
     if (!(req.method === 'GET' || (req.method === 'POST' && /_zoek$/.test(pad))))
       return new Response('Alleen lezen', { status: 405, headers: h });
+    // Diensten met een sleutel alleen voor de eigen site. Limburg heeft geen sleutel, en kaartbeelden sturen geen Origin mee.
+    if (dienst !== 'limburg' && !HERKOMST.includes(req.headers.get('Origin') || '')) return new Response('Alleen voor Natuurondernemer NL', { status: 403, headers: h });
+    if (teVeel(req, dienst)) return new Response('Te veel verzoeken, probeer het over een minuut opnieuw', { status: 429, headers: { ...h, 'Retry-After': '60' } });
     const doel = BRON[dienst](env) + (dienst === 'limburg' ? '' : pad) + url.search;
     const kop = new Headers({ Accept: req.headers.get('Accept') || 'application/json' });
     ['Content-Type', 'Content-Crs', 'Accept-Crs'].forEach(k => { const v = req.headers.get(k); if (v) kop.set(k, v); });

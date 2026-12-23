@@ -13,3 +13,11 @@ Houdt de API-sleutels van het DSO (omgevingsplannen) en Ruimtelijke plannen gehe
 5. Geef het adres van de Worker (iets als `https://nnl-proxy.<naam>.workers.dev`) door; dat adres is geen geheim.
 
 Gratis tegoed: 100.000 verzoeken per dag.
+
+## Rem op misbruik
+- `/dso` en `/rp` werken alleen met de Origin van de eigen site. Een script kan die kop nadoen; het houdt vooral andere websites tegen.
+- Per bezoeker maximaal 120 verzoeken per minuut (Limburg 900, want dat zijn kaarttegels). Daarboven volgt een 429 met `Retry-After`. De teller is per Cloudflare-locatie en bij benadering.
+- FarmBuddy en de analysescripts gebruiken deze server ook en sturen de Origin mee. Laat een script met veel aanvragen wachten na een 429.
+
+## Bijwerken
+Een wijziging in `worker.js` gaat niet vanzelf live: Edit code > alles vervangen > Deploy.
